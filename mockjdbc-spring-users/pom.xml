@@ -252,6 +252,7 @@
                                         ${project.build.directory}/wiremock-bridge
                                     </outputDirectory>
                                     <destFileName>mockjdbc-wiremock.jar</destFileName>
+                                    <overWrite>true</overWrite>
                                 </artifactItem>
                             </artifactItems>
                         </configuration>

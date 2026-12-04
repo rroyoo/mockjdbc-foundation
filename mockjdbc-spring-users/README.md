@@ -51,9 +51,10 @@ mvn spring-boot:run -Dspring-boot.run.profiles=h2
 
 ## Run with mockjdbc profile
 
-Start WireMock gRPC first:
+From the sample project root, stage the bridge and start WireMock gRPC:
 
 ```bash
+mvn -B -ntp dependency:copy@stage-wiremock-bridge-for-compose
 docker compose up -d wiremock-grpc
 ```
 
@@ -62,6 +63,8 @@ Then run the service:
 ```bash
 mvn spring-boot:run -Dspring-boot.run.profiles=mockjdbc
 ```
+
+The staging goal uses `mockjdbc.version` (default `0.1.0-SNAPSHOT`), so install the reactor first as described under [Local bootstrap](#local-bootstrap-install-the-reactor-first). To use the published beta instead, add `-Dmockjdbc.version=0.1.0-beta.1` to both Maven commands.
 
 ## Run with proxy profile
 
@@ -102,6 +105,7 @@ To run the application manually with the mock profile, start its backend first:
 ```bash
 # From the repository root:
 cd mockjdbc-spring-users
+mvn -B -ntp dependency:copy@stage-wiremock-bridge-for-compose
 docker compose up -d wiremock-grpc
 mvn spring-boot:run -Dspring-boot.run.profiles=mockjdbc
 ```
@@ -119,7 +123,7 @@ mvn -pl mockjdbc-proxy -am package -DskipTests
 - `docker-compose.yml`
 - `docker/wiremock/mappings/` contains gRPC stubs for `MockQueryService/FindMock`; SQL matchers use the same normalized form as proxy-generated mappings (trimmed, lowercase, collapsed whitespace, no trailing semicolon)
 - descriptors are generated at startup from `../mockjdbc/mockjdbc-proto/src/main/protobuf`
-- the WireMock bridge JAR is copied from `target/wiremock-bridge`, staged by Maven from the `mockjdbc.version` coordinate before tests
+- the WireMock bridge JAR is copied from `target/wiremock-bridge`, staged by Maven from the `mockjdbc.version` coordinate. Test goals stage it automatically; manual Compose startup requires the staging command shown above.
 
 ## Notes
 

@@ -62,9 +62,14 @@ spring:
     url: jdbc:mock://${MOCKJDBC_GRPC_HOST:localhost}:${MOCKJDBC_GRPC_PORT:8088}
 ```
 
+From the sample project root, after following the [source installation instructions](installation.md#build-from-source), stage the bridge before starting Compose:
+
 ```bash
+mvn -B -ntp dependency:copy@stage-wiremock-bridge-for-compose
 docker compose up -d wiremock-grpc
 mvn spring-boot:run -Dspring-boot.run.profiles=mockjdbc
 ```
+
+The sample defaults to `0.1.0-SNAPSHOT`. To use the published beta without installing the reactor, add `-Dmockjdbc.version=0.1.0-beta.1` to both Maven commands.
 
 Next: see the [supported JDBC surface](../reference/supported-jdbc-surface.md) for exactly which `Connection`/`Statement` methods are implemented, or follow the [end-to-end tutorial](../guides/end-to-end-tutorial.md) to capture real traffic and replay it with this driver.
