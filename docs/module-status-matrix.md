@@ -4,7 +4,7 @@
 
 This matrix provides the current status of each project area and the next milestone expected by repository stewardship.
 
-The JDBC implementation backlog is paused while the public beta launch is prioritized in [`open-source-launch-roadmap.md`](open-source-launch-roadmap.md). The milestones below are candidates for when implementation work resumes, not current launch blockers.
+Beta publication and artifact validation are complete. The technical milestones below are active; remaining community-onboarding work is tracked separately in [`open-source-launch-roadmap.md`](open-source-launch-roadmap.md).
 
 Status labels:
 - `active`: implemented and used as part of the current baseline.
@@ -17,7 +17,7 @@ Status labels:
 
 | Module/Project | Status | Evidence | Next milestone |
 |---|---|---|---|
-| `mockjdbc/mockjdbc-mock` | `partial` | Factories and handlers implemented with tests in `mockjdbc-mock/src/test/java` | Deferred: remaining Phase 1 statement-family contract, then Phase 2 result/value fidelity (`docs/next-steps.md`) |
+| `mockjdbc/mockjdbc-mock` | `partial` | Factories and handlers implemented with tests in `mockjdbc-mock/src/test/java` | Active: remaining Phase 1 statement-family contract, then Phase 2 result/value fidelity (`docs/next-steps.md`) |
 | `mockjdbc/mockjdbc-proto` | `active` | Protobuf schemas, generated stubs, and Buf `FILE` compatibility gate | Deferred: evolve contracts only for explicitly supported fidelity work (`docs/next-steps.md`, Phase 2) |
 | `mockjdbc/mockjdbc-proxy` | `partial`, `active` | Production classes and tests under `mockjdbc-proxy/src/main/java` and `mockjdbc-proxy/src/test/java`; Docker-backed Kafka integration passes in CI (ADR-0005) | Deferred/optional: masking is not implemented; evaluate for debugging data-handling needs in `docs/next-steps.md`, Phase 3 |
 | `mockjdbc/mockjdbc-wiremock` | `partial`, `active` | Bridge classes + tests in `mockjdbc-wiremock/src/main/java` and `mockjdbc-wiremock/src/test/java`; Docker-backed Kafka integration passes in CI (ADR-0005) | Deferred/optional: retries/dead-letter handling are not implemented and are not production-readiness gates; see `docs/next-steps.md`, Phase 3 |

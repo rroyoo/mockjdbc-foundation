@@ -6,7 +6,7 @@
 
 ## Context
 
-`mockjdbc-mock` has significant implementation progress (dynamic `Connection` and statement-family generation via ByteBuddy), but the supported JDBC surface and compatibility boundaries are still evolving. This accepted policy governs incremental implementation; it does not claim complete JDBC compatibility or production readiness.
+`mockjdbc-mock` has significant implementation progress, with dynamic `Connection` and statement-family proxies backed by JDK dynamic proxies, but the supported JDBC surface and compatibility boundaries are still evolving. This accepted policy governs incremental implementation; it does not claim complete JDBC compatibility or production readiness.
 
 The project needs a dedicated ADR to define:
 - what the mock driver guarantees now
@@ -45,6 +45,7 @@ Implementation sources of truth:
 ### Unsupported features
 - Use `SQLFeatureNotSupportedException` when functionality is intentionally unsupported.
 - Use `SQLException` for contract violations or invalid runtime state transitions.
+- `Statement` SQL quoting and identifier helpers (`enquoteLiteral`, `enquoteIdentifier`, `isSimpleIdentifier`, `enquoteNCharLiteral`) are explicitly unsupported.
 
 ### Result handling
 - Result-set materialization from serialized payloads must remain deterministic.
@@ -59,9 +60,9 @@ A feature is only considered `implemented` when:
 
 ## Acceptance checklist
 
-- [ ] Keep `docs/jdbc-supported-surface.md` aligned with implementation.
+- [x] Keep `docs/jdbc-supported-surface.md` aligned with implementation.
 - [x] Complete `Connection` high-priority gaps (`nativeSQL`, metadata/type-map, wrappers, validity/abort).
-- [ ] Close statement-family wrapper and modern convenience method gaps.
+- [x] Complete statement-family wrapper behavior and explicitly reject modern convenience methods.
 - [x] Expand result-set type fidelity with dedicated tests.
 - [x] Add integration test for `DriverManager` + SPI discovery path.
 - [ ] Ensure exception behavior is consistent with `sql-exception-policy` skill.

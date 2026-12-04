@@ -25,6 +25,7 @@ import java.sql.CallableStatement;
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Statement;
 import java.sql.Time;
 import java.sql.Timestamp;
@@ -133,6 +134,47 @@ class StatementFactoryTest {
             assertStatementWrapperContract(prepared, PreparedStatement.class);
             assertStatementWrapperContract(callable, CallableStatement.class);
         }
+    }
+
+    @Test
+    @DisplayName(
+            "Given statement-family proxies, when modern SQL convenience methods are called, then they throw SQLFeatureNotSupportedException")
+    void shouldRejectUnsupportedStatementConvenienceMethods() throws Exception {
+        try (var statement = statementFactory.createStatement();
+                var prepared = statementFactory.prepareStatement("SELECT 1");
+                var callable = statementFactory.prepareCall("{call test()}")) {
+            assertStatementConvenienceMethodsUnsupported(statement);
+            assertStatementConvenienceMethodsUnsupported(prepared);
+            assertStatementConvenienceMethodsUnsupported(callable);
+        }
+    }
+
+    private static void assertStatementConvenienceMethodsUnsupported(Statement statement)
+            throws SQLException {
+        assertEquals(
+                "enquoteLiteral is not supported",
+                assertThrows(
+                                SQLFeatureNotSupportedException.class,
+                                () -> statement.enquoteLiteral("value"))
+                        .getMessage());
+        assertEquals(
+                "enquoteIdentifier is not supported",
+                assertThrows(
+                                SQLFeatureNotSupportedException.class,
+                                () -> statement.enquoteIdentifier("column", true))
+                        .getMessage());
+        assertEquals(
+                "isSimpleIdentifier is not supported",
+                assertThrows(
+                                SQLFeatureNotSupportedException.class,
+                                () -> statement.isSimpleIdentifier("column"))
+                        .getMessage());
+        assertEquals(
+                "enquoteNCharLiteral is not supported",
+                assertThrows(
+                                SQLFeatureNotSupportedException.class,
+                                () -> statement.enquoteNCharLiteral("value"))
+                        .getMessage());
     }
 
     private static void assertStatementWrapperContract(Statement statement, Class<?> specificType)

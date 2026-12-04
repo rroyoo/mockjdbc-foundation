@@ -43,25 +43,25 @@ Defines the protocol between MockJDBC and the remote query mock service.
 - Related JDBC message schemas in `src/main/protobuf/io/github/rroyoo/mockjdbc/mock/`
 
 ### `mockjdbc-mock`
-**JDBC driver implementation with ByteBuddy-generated JDBC interfaces and gRPC query lookup**
+**JDBC driver implementation with JDK dynamic proxies and gRPC query lookup**
 
-Implements the JDBC `Driver` and dynamically generates `Connection`/statement-family implementations.
+Implements the JDBC `Driver` and creates dynamic proxy implementations for `Connection` and the statement family.
 
 **Key classes:**
 
 | Class | Responsibility |
 |---|---|
 | `MockDriver` | JDBC `Driver` implementation; accepts `jdbc:mock://` URLs |
-| `ConnectionFactory` | Builds runtime `Connection` implementations via ByteBuddy |
+| `ConnectionFactory` | Creates runtime `Connection` implementations with a JDK dynamic proxy |
 | `LifecycleHandler`, `TransactionHandler`, `ConfigHandler`, `WarningsHandler`, `ClientInfoHandler` | Connection state/behavior delegates used by `ConnectionFactory` |
-| `StatementFactory` | Builds runtime `Statement` / `PreparedStatement` / `CallableStatement` implementations via ByteBuddy |
+| `StatementFactory` | Creates runtime `Statement` / `PreparedStatement` / `CallableStatement` implementations with JDK dynamic proxies |
 | `StatementQueryHandler`, `PreparedStatementQueryHandler`, `CallableStatementOutParamHandler`, and companion handlers | Statement execution, parameter binding, lifecycle/config/warnings, and callable OUT parameter behavior |
 | `GrpcMockQueryClient` + `ResultSetFactory` | gRPC lookup (`MockQueryService.FindMock`) and materialization of JDBC `ResultSet` |
 
 **Flow:**
 1. Application calls `DriverManager.getConnection("jdbc:mock://...")`
 2. `MockDriver.connect()` parses URL into `MockConfig`
-3. `ConnectionFactory.create()` returns a ByteBuddy-generated `Connection`
+3. `ConnectionFactory.create()` returns a JDK dynamic proxy implementing `Connection`
 4. Connection statement methods delegate to `StatementFactory`
 5. Statement handlers call `GrpcMockQueryClient`, then `ResultSetFactory` maps gRPC payloads to JDBC `ResultSet`
 

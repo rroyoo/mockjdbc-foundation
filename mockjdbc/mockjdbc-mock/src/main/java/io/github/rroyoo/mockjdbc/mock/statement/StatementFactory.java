@@ -32,8 +32,8 @@ import java.util.Map;
  * proxies.
  *
  * <p>JDK proxy classes are cached by the runtime for a given (ClassLoader, interfaces[]) tuple, so
- * no bytecode is generated after the first call per statement type — eliminating the per-instance
- * ByteBuddy class-generation cost.
+ * the proxy class is not generated for every statement. Each statement receives its own invocation
+ * handler and feature-handler state.
  */
 public final class StatementFactory implements AutoCloseable {
 
@@ -433,7 +433,28 @@ public final class StatementFactory implements AutoCloseable {
             d.put(s.getMethod("getResultSetHoldability"), args -> config.getResultSetHoldability());
             d.put(s.getMethod("setMaxFieldSize", int.class), args -> null);
             d.put(s.getMethod("getMaxFieldSize"), args -> 0);
+
+            addConvenienceMethods(d);
         }
+    }
+
+    private static void addConvenienceMethods(Map<Method, MethodInvoker> dispatch)
+            throws NoSuchMethodException {
+        var statement = Statement.class;
+        var convenience = new StatementConvenienceHandler();
+
+        dispatch.put(
+                statement.getMethod("enquoteLiteral", String.class),
+                args -> convenience.enquoteLiteral((String) args[0]));
+        dispatch.put(
+                statement.getMethod("enquoteIdentifier", String.class, boolean.class),
+                args -> convenience.enquoteIdentifier((String) args[0], (boolean) args[1]));
+        dispatch.put(
+                statement.getMethod("isSimpleIdentifier", String.class),
+                args -> convenience.isSimpleIdentifier((String) args[0]));
+        dispatch.put(
+                statement.getMethod("enquoteNCharLiteral", String.class),
+                args -> convenience.enquoteNCharLiteral((String) args[0]));
     }
 
     private static final class PreparedStatementInvocationHandler
@@ -606,6 +627,8 @@ public final class StatementFactory implements AutoCloseable {
             d.put(s.getMethod("getResultSetHoldability"), args -> config.getResultSetHoldability());
             d.put(s.getMethod("setMaxFieldSize", int.class), args -> null);
             d.put(s.getMethod("getMaxFieldSize"), args -> 0);
+
+            addConvenienceMethods(d);
 
             // ── clear parameters ─────────────────────────────────────────────
             d.put(

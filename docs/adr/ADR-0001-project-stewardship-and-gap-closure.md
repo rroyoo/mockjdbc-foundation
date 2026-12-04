@@ -157,7 +157,7 @@ Assessment notes:
 - [x] Implement and test request/sharding methods or explicitly document them as unsupported.
 
 #### Statement family
-- [ ] Audit and complete remaining wrapper and modern convenience methods.
+- [x] Complete wrapper behavior and explicitly reject modern `Statement` convenience methods; see `docs/jdbc-supported-surface.md`.
 - [ ] Decide and enforce semantics for overloads carrying result-set type, concurrency, and holdability.
 - [ ] Add targeted tests for any remaining partial or unimplemented methods.
 
@@ -179,7 +179,7 @@ Assessment notes:
 
 ## Next recommended slice
 
-The JDBC backlog in `docs/next-steps.md` is paused while the public beta launch in `docs/open-source-launch-roadmap.md` is prioritized. When implementation resumes, Phase 1 closes the mock JDBC statement contract; M1-M7 integration validation is complete.
+The first beta is published and consumer/sample validation is complete. Technical implementation in `docs/next-steps.md` is active again; the next Phase 1 slice is to decide and enforce result-set type, concurrency, and holdability semantics for statement-creation overloads. M1-M7 integration validation is complete.
 
 ## Consequences
 

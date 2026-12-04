@@ -9,7 +9,7 @@ description: Apply mockjdbc-mock naming conventions for handlers, factories, tes
 Use this skill when adding or renaming production/test code in `mockjdbc/mockjdbc-mock`.
 
 ## Actions
-- Use `*Factory` for ByteBuddy wiring/assembly classes (`ConnectionFactory`, `StatementFactory`).
+- Use `*Factory` for JDBC object creation and proxy assembly classes (`ConnectionFactory`, `StatementFactory`).
 - Use `*Handler` suffix for focused behavior/state units (`LifecycleHandler`, `StatementQueryHandler`, etc.).
 - Keep handler names feature-specific (`Config`, `Warnings`, `ExecutionState`, `GeneratedKeys`) instead of generic catch-all names.
 - Keep method names behavior-first and explicit (`createStatement`, `executeQuery`, `setAutoCommit`).

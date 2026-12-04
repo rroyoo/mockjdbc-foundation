@@ -24,7 +24,7 @@ Source of truth:
 | Interface | Status | Primary Evidence | Notes |
 |---|---|---|---|
 | `Connection` | `partial` | `ConnectionFactory`, `ConnectionFactoryTest`, `ConnectionJdbcSurfaceTest` | Lifecycle/config/client-info/warnings/statement creation, validity, wrappers, metadata, type map and LOB/array/struct factories are covered; request/sharding and `createSQLXML` are explicitly unsupported |
-| `Statement` | `partial` | `StatementFactory`, `StatementFactoryTest` | Broad execution/batch/config coverage; wrappers and newer methods still pending |
+| `Statement` | `partial` | `StatementFactory`, `StatementFactoryTest` | Broad execution/batch/config coverage; wrappers are implemented, result-set overload semantics remain partial, and SQL quoting/identifier helpers are explicitly unsupported |
 | `PreparedStatement` | `partial` | `StatementFactory` prepared interceptors, `StatementFactoryTest` | Many bind/execute methods covered; full contract matrix still pending |
 | `CallableStatement` | `partial` | `StatementFactory` callable interceptors, `StatementFactoryTest` | Core OUT param behavior present; full callable surface still pending |
 
@@ -71,8 +71,8 @@ Source of truth:
 **Partial groups**
 - Overloads carrying result-set type/concurrency/holdability are accepted but not fully enforced end-to-end
 
-**Open groups**
-- Remaining modern convenience methods (for example `enquote*`)
+**Explicitly unsupported (throw `SQLFeatureNotSupportedException`)**
+- SQL quoting and identifier helpers: `enquoteLiteral`, `enquoteIdentifier`, `isSimpleIdentifier`, `enquoteNCharLiteral`
 
 ### 4.3 PreparedStatement
 
@@ -119,6 +119,7 @@ Source of truth:
 - 2026-11-20: `BLOB` and `CLOB` columns now preserve their binary/text contents and materialize as JDBC `Blob` / `Clob` during replay, with unit and record/replay coverage.
 - 2026-11-22: Empty mock responses without metadata now materialize as zero-column, zero-row `ResultSet` instances, so the default response for unmatched SQL can be consumed without a row-set construction failure.
 - 2026-11-28: `Statement`, `PreparedStatement`, and `CallableStatement` wrapper methods now report their implemented proxy interfaces and unwrap to the proxy itself.
+- 2026-12-04: Modern `Statement` SQL quoting and identifier helpers are explicitly unsupported across all statement-family proxies and throw `SQLFeatureNotSupportedException`.
 
 
 ## 7. Result-set materialization (replay side)
