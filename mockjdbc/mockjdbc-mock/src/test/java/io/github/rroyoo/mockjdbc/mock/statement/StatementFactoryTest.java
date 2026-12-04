@@ -464,21 +464,43 @@ class StatementFactoryTest {
 
         try (var connection = ConnectionFactory.create(mockConfig(server.getPort()));
                 var statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
             var committedResultSet = statement.executeQuery("SELECT greeting");
             connection.commit();
             assertTrue(committedResultSet.isClosed());
 
-            connection.setAutoCommit(false);
             var autoCommittedResultSet = statement.executeQuery("SELECT greeting");
             connection.setAutoCommit(true);
             assertTrue(autoCommittedResultSet.isClosed());
 
             service.responder = request -> mockedQuery(twoRowResultSet("id", "id"));
+            connection.setAutoCommit(false);
             statement.executeUpdate(
                     "UPDATE users SET active=true", java.sql.Statement.RETURN_GENERATED_KEYS);
             var generatedKeys = statement.getGeneratedKeys();
             connection.commit();
             assertTrue(generatedKeys.isClosed());
+        }
+    }
+
+    @Test
+    @DisplayName(
+            "Given a connection with auto-commit enabled, when commit is called, then it throws SQLException without closing ResultSets")
+    void shouldRejectCommitWithAutoCommitEnabledWithoutClosingResultSets() throws Exception {
+        service.responder =
+                request ->
+                        mockedQuery(
+                                singleColumnResultSet(
+                                        "greeting",
+                                        "greeting",
+                                        JdbcValue.newBuilder().setStringVal("hello").build()));
+
+        try (var connection = ConnectionFactory.create(mockConfig(server.getPort()));
+                var statement = connection.createStatement()) {
+            var resultSet = statement.executeQuery("SELECT greeting");
+
+            assertThrows(SQLException.class, connection::commit);
+            assertFalse(resultSet.isClosed());
         }
     }
 

@@ -35,7 +35,7 @@ Source of truth:
 **Implemented groups**
 - Lifecycle: `close`, `isClosed`, `isValid`, `abort`
 - Transaction hooks: `setAutoCommit`, `getAutoCommit`, `commit`, `rollback`
-  - Replay tracks `autoCommit` per connection; `commit` closes open ResultSets, including when auto-commit is re-enabled, while `rollback` remains a no-op. Neither operation provides transactional persistence.
+  - Replay tracks `autoCommit` per connection; a successful `commit` requires auto-commit to be disabled and closes open ResultSets. Re-enabling auto-commit also closes them, while `rollback` remains a no-op. Neither operation provides transactional persistence.
 - Savepoint basic hooks: `setSavepoint`, `releaseSavepoint`, `rollback(savepoint)`
 - Config/state: read-only, isolation, holdability, catalog, schema, network timeout
   - Holdability is fixed at `CLOSE_CURSORS_AT_COMMIT`; `HOLD_CURSORS_OVER_COMMIT` is explicitly unsupported and invalid values raise `SQLException`.

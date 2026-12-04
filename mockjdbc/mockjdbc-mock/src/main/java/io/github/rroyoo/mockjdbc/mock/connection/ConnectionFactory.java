@@ -224,6 +224,9 @@ public final class ConnectionFactory {
             d.put(
                     c.getMethod("commit"),
                     args -> {
+                        if (transaction.getAutoCommit()) {
+                            throw new SQLException("Cannot commit while auto-commit is enabled");
+                        }
                         statements.closeOpenResultSets();
                         return null;
                     });

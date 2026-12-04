@@ -50,11 +50,11 @@ public final class StatementFactory implements AutoCloseable {
         this.client = new GrpcMockQueryClient(mockConfig);
     }
 
-    /** Closes open cursors and releases shared transport resources. */
+    /** Closes open cursors, rejects future cursors, and releases shared transport resources. */
     @Override
     public void close() throws SQLException {
         try {
-            resultSets.closeAll();
+            resultSets.close();
         } finally {
             client.close();
         }
