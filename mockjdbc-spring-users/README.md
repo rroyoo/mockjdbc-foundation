@@ -51,9 +51,10 @@ mvn spring-boot:run -Dspring-boot.run.profiles=h2
 
 ## Run with mockjdbc profile
 
-Start WireMock gRPC first:
+From the sample project root, stage the bridge and start WireMock gRPC:
 
 ```bash
+mvn -B -ntp dependency:copy@stage-wiremock-bridge-for-compose
 docker compose up -d wiremock-grpc
 ```
 
@@ -62,6 +63,8 @@ Then run the service:
 ```bash
 mvn spring-boot:run -Dspring-boot.run.profiles=mockjdbc
 ```
+
+The staging goal uses `mockjdbc.version` (default `0.1.0-SNAPSHOT`), so install the reactor first as described under [Local bootstrap](#local-bootstrap-install-the-reactor-first). To use the published beta instead, add `-Dmockjdbc.version=0.1.0-beta.1` to both Maven commands.
 
 ## Run with proxy profile
 
@@ -102,6 +105,7 @@ To run the application manually with the mock profile, start its backend first:
 ```bash
 # From the repository root:
 cd mockjdbc-spring-users
+mvn -B -ntp dependency:copy@stage-wiremock-bridge-for-compose
 docker compose up -d wiremock-grpc
 mvn spring-boot:run -Dspring-boot.run.profiles=mockjdbc
 ```
@@ -119,18 +123,19 @@ mvn -pl mockjdbc-proxy -am package -DskipTests
 - `docker-compose.yml`
 - `docker/wiremock/mappings/` contains gRPC stubs for `MockQueryService/FindMock`; SQL matchers use the same normalized form as proxy-generated mappings (trimmed, lowercase, collapsed whitespace, no trailing semicolon)
 - descriptors are generated at startup from `../mockjdbc/mockjdbc-proto/src/main/protobuf`
-- WireMock extension volume now also includes `mockjdbc-wiremock` bridge jar copied from `../mockjdbc/mockjdbc-wiremock/target`
+- the WireMock bridge JAR is copied from `target/wiremock-bridge`, staged by Maven from the `mockjdbc.version` coordinate. Test goals stage it automatically; manual Compose startup requires the staging command shown above.
 
 ## Notes
 
-The application resolves `mockjdbc-mock`, `mockjdbc-proto`, and `mockjdbc-proxy` through regular Maven coordinates after the reactor is installed. Two runtime paths also use the reactor's built JARs directly:
+The application resolves `mockjdbc-mock`, `mockjdbc-proto`, and `mockjdbc-proxy` through regular Maven coordinates after the reactor is installed. The E2E test also resolves `mockjdbc-wiremock` from Maven using the same `mockjdbc.version` and stages it under `target/` before starting Compose. To exercise the published beta without reactor-installed artifacts, run:
 
-- the `proxy` profile attaches `mockjdbc-proxy/target/mockjdbc-proxy-0.1.0-SNAPSHOT.jar` as a Java agent;
-- `docker-compose.yml` mounts `mockjdbc-wiremock/target/mockjdbc-wiremock-0.1.0-SNAPSHOT.jar` into WireMock's extensions directory.
+```bash
+mvn -B -ntp -Dmockjdbc.version=0.1.0-beta.1 verify
+```
 
-Build the reactor before running those profiles so these JARs exist:
+The descriptor is generated from the sibling `mockjdbc-proto` source tree; no reactor build output is needed for the E2E test. The `proxy` profile still attaches the reactor-built proxy JAR as a Java agent, so build the reactor first when using that profile:
 
 ```bash
 cd mockjdbc
-mvn clean install -DskipTests
+mvn -pl mockjdbc-proxy -am package -DskipTests
 ```

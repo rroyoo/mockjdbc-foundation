@@ -22,8 +22,8 @@ The sample ships a `docker-compose.yml` that starts Kafka, downloads the WireMoc
 ```bash
 cd ../mockjdbc-spring-users
 
-# the wiremock-kafka-bridge-extension service copies this jar in, so build it first
-cd ../mockjdbc && mvn -pl mockjdbc-wiremock -am package -DskipTests && cd ../mockjdbc-spring-users
+# Stage the bridge selected by mockjdbc.version (0.1.0-SNAPSHOT after step 1)
+mvn -B -ntp dependency:copy@stage-wiremock-bridge-for-compose
 
 docker compose up -d wiremock-grpc
 ```
