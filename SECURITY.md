@@ -4,11 +4,12 @@ MockJDBC is a debugging and testing tool and is **not intended for production de
 
 ## Supported versions
 
-MockJDBC has not yet published a stable or beta release; `main` is the only actively maintained line. Once beta artifacts are published to Maven Central (see [`docs/open-source-launch-roadmap.md`](docs/open-source-launch-roadmap.md)), this table will be updated to reflect which published versions receive fixes.
+MockJDBC has no stable release. The currently published beta is `0.1.0-beta.1`; `main` is the actively maintained development line. Beta versions have no separate maintenance window, and fixes may be delivered in a later release.
 
-| Version | Supported |
+| Version | Status |
 |---|---|
-| `main` (unreleased) | ✅ |
+| `main` | Active development |
+| `0.1.0-beta.1` | Published beta; no separate support window |
 
 ## Reporting a vulnerability
 

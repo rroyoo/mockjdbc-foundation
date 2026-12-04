@@ -1,6 +1,6 @@
 # Open-Source Launch Roadmap
 
-Last updated: 2026-11-27
+Last updated: 2026-12-04
 
 ## Purpose and scope
 
@@ -26,11 +26,12 @@ Statuses: `done`, `partial`, `open`, `deferred`, `blocked`.
 - GitHub issue forms exist for bug reports, documentation issues, and feature requests, plus a `config.yml` linking to private security reporting and Discussions.
 - The GitHub repository description and topics are set, and Discussions is enabled.
 - A Docusaurus documentation site exists under `website/`, builds successfully, and deploys to GitHub Pages via `.github/workflows/docs-deploy.yml`; the repository homepage is set to the live site URL.
+- The first beta, `0.1.0-beta.1`, was published to Maven Central on 2026-11-27. The POMs for `mockjdbc-proto`, `mockjdbc-mock`, `mockjdbc-proxy`, and `mockjdbc-wiremock` are available at the published coordinates.
 
 ### Partial
 
-- The source build and user guides are available, but a public Maven Central install path is not yet available; the first beta still needs required environment credentials, a release tag, publication in Central Portal, and clean-consumer validation.
-- The Maven release profile and tag/manual-dispatch publishing workflow are configured, but no release has been staged or published.
+- A Maven Central install path is available, but a clean-consumer project and the sample have not yet been verified against the published coordinates.
+- The beta launch is underway; the project still needs external onboarding feedback and community outreach.
 
 ### Open
 
@@ -44,7 +45,7 @@ Statuses: `done`, `partial`, `open`, `deferred`, `blocked`.
 - [x] Choose and add an open-source license before inviting external contributions. **Decision: Apache License 2.0.**
 - [x] Decide which modules will be published in the first beta and describe their maturity and limitations. **Decision: `mockjdbc-proto`, `mockjdbc-mock`, `mockjdbc-proxy`, `mockjdbc-wiremock`; `mockjdbc-spring-users` stays a sample, not a published artifact.**
 - [x] Define the versioning policy, including whether the first public version is `0.x` or `1.0.0` beta. **Decision: start at `0.1.0-beta.1`; while in beta, each release-worthy change advances `beta.N` without changing the base version or automatically creating `1.0.0`.**
-- [x] Confirm ownership of the Maven Central namespace for the existing `io.github.rroyoo.mockjdbc` coordinates. **Verified** via Sonatype Central Portal GitHub login (`io.github.rroyoo` namespace is `Verified`). Credentials/tokens will be added only as GitHub Actions secrets in Phase 4, never committed to the repo.
+- [x] Confirm ownership of the Maven Central namespace for the existing `io.github.rroyoo.mockjdbc` coordinates. **Verified** via Sonatype Central Portal GitHub login (`io.github.rroyoo` namespace is `Verified`). Release credentials are managed as protected GitHub Actions environment secrets and are never committed to the repository.
 
 **Exit criteria:** the repository states what MockJDBC is for, what it does not support, which modules are offered, and under what license and versioning policy.
 
@@ -55,7 +56,7 @@ Statuses: `done`, `partial`, `open`, `deferred`, `blocked`.
 - [x] Add issue forms or templates for bugs, documentation problems, and feature requests. Keep the existing pull request template and align it with the contributor guide.
 - [x] Set the GitHub repository description, topics, website URL, and enable Discussions.
 - [ ] Replace the stock repository social preview with a custom image.
-- [ ] Make the first README example reproducible from published Maven coordinates; this depends on the first beta being available.
+- [x] Make the README example reproducible from published Maven coordinates (`0.1.0-beta.1`).
 
 **Exit criteria:** a first-time visitor can quickly assess the project, run the introductory example, report an issue, and understand how to contribute.
 
@@ -85,25 +86,19 @@ Statuses: `done`, `partial`, `open`, `deferred`, `blocked`.
 - [x] Configure publication through the Maven Central Portal, keeping credentials in protected GitHub Actions secrets or environments. Done via `central-publishing-maven-plugin` (`autoPublish=false`) and the `.github/workflows/release.yml` workflow, gated behind a `maven-central-release` GitHub Environment.
 - [x] Configure Conventional Commit release automation. `.github/workflows/release-please.yml` creates or updates a release pull request with the beta version and changelog; merging it creates a GitHub prerelease/tag, which triggers Maven Central staging.
 - [x] Publish only from an intentional version tag or an explicit manual release dispatch. Do not publish from pull requests or ordinary CI builds. The workflow is gated by the `maven-central-release` environment; configure environment reviewers if approval is required before credentials are released. `autoPublish=false` means every staged bundle still needs a manual "Publish" click in Central Portal.
-- [ ] Test the released coordinates from a clean consumer project that does not depend on reactor outputs or pre-installed snapshot artifacts. **Blocked until the namespace/credentials below are set up and a real tag is pushed.**
+- [ ] Test the released coordinates from a clean consumer project that does not depend on reactor outputs or pre-installed snapshot artifacts; also run the sample against those published coordinates.
 - [x] Document module-specific runtime requirements, especially the WireMock extension packaging and its provided WireMock/gRPC runtime dependencies. See [`mockjdbc-wiremock/README.md`](../mockjdbc/mockjdbc-wiremock/README.md#packaging-and-runtime-requirements-for-publication).
-- [x] Treat every Central beta version as permanent and immutable. Use a new version for each beta (for example, `0.1.0-beta.1`, `0.1.0-beta.2`); use a non-Central repository for disposable builds. The internal Release Please baseline is `0.1.0-beta.0`; the first generated beta is `0.1.0-beta.1`. The parent POM's CI-friendly `revision` property defaults to `0.1.0-SNAPSHOT` for local/dev builds; the release workflow overrides it with `-Drevision=<tag-derived-version>`.
+- [x] Treat every Central beta version as permanent and immutable. Use a new version for each beta (for example, `0.1.0-beta.1`, `0.1.0-beta.2`); use a non-Central repository for disposable builds. The Release Please manifest now records `0.1.0-beta.1`; the parent POM's CI-friendly `revision` property defaults to `0.1.0-SNAPSHOT` for local/dev builds, while the release workflow overrides it with `-Drevision=<tag-derived-version>`.
 
-**Required before the first release workflow can publish (maintainer action, namespace `io.github.rroyoo` is verified):**
+**First beta publication:** `v0.1.0-beta.1` was released on 2026-11-27. The release workflow stages artifacts through the Central Portal; because `autoPublish=false`, a maintainer must still manually publish each staged bundle. Release credentials remain in the protected GitHub environment and must not be committed.
 
-1. In [central.sonatype.com → Account → Generate User Token](https://central.sonatype.com/account), generate a Central Portal token (username/password pair).
-2. Create a fine-grained personal access token limited to this repository, with `Contents`, `Issues`, and `Pull requests` read/write permissions. Save it as the repository Actions secret `RELEASE_PLEASE_TOKEN`. This token lets release PRs receive CI checks and release tags trigger the Maven workflow; the built-in `GITHUB_TOKEN` suppresses those follow-on workflow runs.
-3. Generate a dedicated GPG key for releases (`gpg --full-generate-key`), publish its public key to a keyserver (e.g. `gpg --keyserver keyserver.ubuntu.com --send-keys <KEYID>`, required so Central can verify signatures), then export the private key (`gpg --armor --export-secret-keys <KEYID>`).
-4. Create a GitHub Environment named `maven-central-release` (Settings → Environments) and add the Central token as `CENTRAL_PORTAL_USERNAME` / `CENTRAL_PORTAL_PASSWORD`, the key as `MAVEN_GPG_PRIVATE_KEY`, and its passphrase as `MAVEN_GPG_PASSPHRASE`. Keep these four as environment secrets, not repository secrets; optionally require manual reviewer approval.
-5. Review and merge the generated Release Please pull request to create a beta tag and stage the release through `.github/workflows/release.yml`. For intentional manual releases, the workflow also accepts a pushed `v*` tag or `workflow_dispatch` with a version input; both paths stage real artifacts and are not dry runs. Review the bundle at <https://central.sonatype.com/publishing/deployments> and manually publish it there.
+**Exit criteria:** all intended artifacts resolve in a clean consumer project, their metadata and signatures are valid, and the sample runs using those published coordinates. Clean-consumer and sample verification remain open.
 
-**Exit criteria:** all intended artifacts resolve from Maven Central in a clean consumer project, their metadata and signatures are valid, and the sample runs using those published coordinates.
+### 5. Launch the beta and invite the community (`partial`)
 
-### 5. Launch the beta and invite the community (`open`)
-
-- [ ] Publish a beta release with installation instructions, module coordinates, release notes, and known limitations.
+- [x] Publish `0.1.0-beta.1` with installation instructions, module coordinates, release notes, and known limitations.
 - [x] Link the Docusaurus site from the root README and GitHub repository metadata.
-- [ ] Add published Maven coordinates to the root README and release notes after the first beta is available.
+- [x] Add published Maven coordinates to the root README and document the release in `CHANGELOG.md`.
 - [x] Enable GitHub Discussions.
 - [ ] Create a small set of actionable `good first issue` and `help wanted` issues.
 - [ ] Announce the release in relevant Java, JDBC, database-testing, and developer-tool communities without promising unsupported behavior.
@@ -122,8 +117,8 @@ Statuses: `done`, `partial`, `open`, `deferred`, `blocked`.
 ## Sequencing and decisions
 
 - License and public scope decisions must precede external contributions and public artifact publication.
-- The root README and Docusaurus site can be drafted while Maven publication is prepared; the final install tutorial depends on the chosen artifact coordinates.
-- The beta launch depends on a working user guide and a clean-consumer test against published artifacts.
+- The root README and Docusaurus site now document the published beta coordinates.
+- The first beta is published; a clean-consumer test against published artifacts remains outstanding and should be completed before treating onboarding as verified.
 - The existing reactor/sample CI is the foundation. Add documentation and release workflows without replacing the current test, Protobuf compatibility, or CodeQL checks.
 - Data masking and bridge retries may be considered based on debugging use cases, but production deployment readiness is not a launch gate. Documentation must still explain the handling of captured SQL, parameters, and results.
 

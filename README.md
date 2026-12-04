@@ -5,7 +5,7 @@
 
 **MockJDBC is a record/replay toolkit for debugging and testing JDBC-based applications.** It captures real SQL activity from a running application and lets you replay it later as a drop-in JDBC driver, without a live database.
 
-> **Status: pre-release / beta preparation.** MockJDBC is a debugging and testing tool. It is **not intended for production deployment**, and its JDBC coverage is intentionally partial. See [Known limitations](#known-limitations) before adopting it.
+> **Status: beta.** Version `0.1.0-beta.1` is available from Maven Central. MockJDBC is a debugging and testing tool; it is **not intended for production deployment**, and its JDBC coverage is intentionally partial. See [Known limitations](#known-limitations) before adopting it.
 
 ## Why MockJDBC
 
@@ -42,7 +42,19 @@ Current module maturity is tracked in [`docs/module-status-matrix.md`](docs/modu
 
 ## Getting started
 
-Maven Central publication of beta artifacts is in progress (tracked in [`docs/open-source-launch-roadmap.md`](docs/open-source-launch-roadmap.md)). Until the first beta is published, build and consume MockJDBC from source:
+Add the replay driver to a Maven project with:
+
+```xml
+<dependency>
+    <groupId>io.github.rroyoo.mockjdbc</groupId>
+    <artifactId>mockjdbc-mock</artifactId>
+    <version>0.1.0-beta.1</version>
+</dependency>
+```
+
+The published `mockjdbc-proxy` capture agent and `mockjdbc-wiremock` bridge use the same version. `mockjdbc-proto` is normally brought in transitively. See the [installation guide](https://rroyoo.github.io/mockjdbc-foundation/docs/getting-started/installation/) for module-specific setup.
+
+To build the reactor and run the sample from source:
 
 ```bash
 # Requires Maven >= 3.9.6 and Java 17+
@@ -53,15 +65,7 @@ mvn -B -ntp clean install
 
 📖 **[Read the full documentation](https://rroyoo.github.io/mockjdbc-foundation/)** for installation, capture/replay tutorials, configuration reference, and the supported JDBC surface.
 
-This installs `mockjdbc-proto`, `mockjdbc-mock`, `mockjdbc-proxy`, and `mockjdbc-wiremock` into your local Maven repository under coordinates such as:
-
-```xml
-<dependency>
-    <groupId>io.github.rroyoo.mockjdbc</groupId>
-    <artifactId>mockjdbc-mock</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
-</dependency>
-```
+This installs the reactor modules into your local Maven repository using the development version `0.1.0-SNAPSHOT`.
 
 To see the full record/replay flow working end to end, run the sample application:
 
