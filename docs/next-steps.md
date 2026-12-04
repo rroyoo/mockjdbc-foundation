@@ -1,6 +1,6 @@
 # Next Steps
 
-Hand-off for continuing project improvements. Last updated: 2026-12-04.
+Hand-off for continuing project improvements. Last updated: 2026-12-05.
 
 Read first: `docs/module-status-matrix.md`, `docs/jdbc-supported-surface.md`, `.github/copilot-instructions.md`.
 
@@ -11,13 +11,15 @@ The user-facing documentation (Docusaurus), community onboarding, and Maven beta
 ## Current baseline
 
 - Reactor (`mockjdbc/`) and sample (`mockjdbc-spring-users/`) build green on Java 21 in CI.
-- Last recorded test counts (2026-11-22): proxy 68 (1 skipped), mock 232, wiremock 22 (1 skipped). The skipped tests are the Testcontainers/Kafka integration tests.
+- Last all-module test counts (2026-11-22): proxy 68 (1 skipped), wiremock 22 (1 skipped). The skipped tests are the Testcontainers/Kafka integration tests.
+- Mock-driver module tests (2026-12-05): 278 passed, none skipped.
 - `Connection` gaps are closed (validity/abort, wrappers, metadata, type map, LOB/array/struct factories). `createSQLXML` and request/sharding methods are explicitly unsupported.
 - `ResultSetFactory` coerces values to the declared SQL type; `DriverManager` discovers `MockDriver` via `META-INF/services/java.sql.Driver` and static self-registration.
 - The sample E2E test now proves H2 capture → Kafka → WireMock bridge → gRPC → mock-driver replay without a hand-authored mapping; lookup SQL normalization is aligned with bridge matching.
 - The same end-to-end path now captures and replays `PreparedStatement.executeUpdate` generated keys separately from the affected-row count.
 - Statement and prepared batches now preserve entry indices and per-entry update counts through H2 capture → Kafka → WireMock → mock driver, including repeated identical commands with different results.
 - `Statement`, `PreparedStatement`, and `CallableStatement` wrapper methods report their proxy interfaces and reject unsupported or null unwrap targets with `SQLException`.
+- Statement-family result-set overloads and all returned cursors enforce forward-only/read-only/close-at-commit semantics; commit and re-enabling auto-commit close open cursors.
 
 ## Local build
 
@@ -50,12 +52,14 @@ Completion means the supported debugging/testing workflow is implemented and tes
 
 - [x] Implement `unwrap` / `isWrapperFor` for `Statement`, `PreparedStatement`, and `CallableStatement`; each proxy reports its implemented interfaces, and unsupported or null unwrap targets fail with `SQLException`.
 - [x] Explicitly reject modern convenience methods (`enquoteLiteral`, `enquoteIdentifier`, `isSimpleIdentifier`, `enquoteNCharLiteral`) with `SQLFeatureNotSupportedException` across statement-family proxies.
-- [ ] Decide and enforce result-set type, concurrency, and holdability semantics for statement-creation overloads.
+- [x] Enforce `TYPE_FORWARD_ONLY`, `CONCUR_READ_ONLY`, and `CLOSE_CURSORS_AT_COMMIT` for statement-creation overloads and returned ResultSets; explicitly reject other valid modes and invalid constants.
 - [ ] Inventory remaining prepared-only and callable methods; resolve name-based OUT getters that currently return defaults, INOUT capture limits, and advanced callable types.
 - [ ] Apply the SQL exception policy consistently; do not silently return defaults for unsupported methods.
 - [ ] Add focused tests and update `docs/jdbc-supported-surface.md` for each method group.
 
 **Exit criteria:** every in-scope statement-family method is behavior-tested, or fails explicitly with the documented JDBC exception; overload behavior and callable limitations are reflected in the support matrix.
+
+**Next recommended slice:** inventory remaining `PreparedStatement` and `CallableStatement` methods, prioritizing name-based OUT getters, INOUT capture limits, and advanced callable types.
 
 ### Phase 2 — Complete result and metadata fidelity (`open`)
 
@@ -94,7 +98,7 @@ Completion means the supported debugging/testing workflow is implemented and tes
 
 ## Deferred or explicitly unsupported
 
-- **Transaction effects:** `commit` / `rollback` remain no-ops because replay is stateless; revisit only if mutable transactional replay becomes a requirement.
+- **Transaction effects:** replay remains stateless: `commit` closes ResultSets to honor close-at-commit semantics, but neither `commit` nor `rollback` persists transactional data; revisit only if mutable transactional replay becomes a requirement.
 - **Connection APIs:** `createSQLXML`, request/sharding methods, and unwired JDBC methods remain explicitly unsupported unless a concrete use case changes scope.
 - **Catalog metadata:** `DatabaseMetaData` catalog queries remain unsupported pending a demonstrated need.
 - **Maven Central release:** Conventional Commit release PRs generate the next beta version and changelog; merging creates a tag that starts staging. The first beta (`0.1.0-beta.1`) is published, and clean-consumer plus sample validation passed. See `docs/open-source-launch-roadmap.md`.
@@ -102,7 +106,7 @@ Completion means the supported debugging/testing workflow is implemented and tes
 ## Sequencing and dependencies
 
 - Beta publication, clean-consumer validation, and sample E2E verification are complete; the technical JDBC backlog is active again. Community onboarding remains a separate, partial roadmap.
-- Phase 2 follows the JDBC contract decisions; any Protobuf change must pass the Buf compatibility gate, and intentional breaking changes need an explicit versioning decision.
+- Phase 2 follows the remaining JDBC contract work; any Protobuf change must pass the Buf compatibility gate, and intentional breaking changes need an explicit versioning decision.
 - Phase 3 is deferred and is not a production-readiness gate for the debugging/testing scope.
 - Phase 4 quality work can proceed independently; the first beta is published and clean-consumer validation is complete.
 

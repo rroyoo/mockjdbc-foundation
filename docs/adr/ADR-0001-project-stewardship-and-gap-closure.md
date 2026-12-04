@@ -158,7 +158,7 @@ Assessment notes:
 
 #### Statement family
 - [x] Complete wrapper behavior and explicitly reject modern `Statement` convenience methods; see `docs/jdbc-supported-surface.md`.
-- [ ] Decide and enforce semantics for overloads carrying result-set type, concurrency, and holdability.
+- [x] Enforce forward-only/read-only/close-at-commit semantics for result-set type, concurrency, and holdability overloads; unsupported modes fail explicitly and returned cursors enforce the same contract.
 - [ ] Add targeted tests for any remaining partial or unimplemented methods.
 
 ### F. Result-set fidelity
@@ -179,7 +179,7 @@ Assessment notes:
 
 ## Next recommended slice
 
-The first beta is published and consumer/sample validation is complete. Technical implementation in `docs/next-steps.md` is active again; the next Phase 1 slice is to decide and enforce result-set type, concurrency, and holdability semantics for statement-creation overloads. M1-M7 integration validation is complete.
+The first beta is published and consumer/sample validation is complete. Technical implementation in `docs/next-steps.md` is active again; the next Phase 1 slice is to inventory remaining prepared-only and callable methods, including name-based OUT getters and advanced callable types. M1-M7 integration validation is complete.
 
 ## Consequences
 

@@ -41,7 +41,7 @@ Conventions: JUnit 5, `@DisplayName` in Given-When-Then, `should...` method name
 - [x] `done` `executeUpdate` with generated keys. The H2 capture → Kafka → WireMock → mock-driver round trip preserves the update count and generated-key rows.
 - [x] `done` Batch (`Statement` and `PreparedStatement`, including `executeLargeBatch`). Capture/replay preserves per-command indices, update counts, JDBC `SUCCESS_NO_INFO` values, and `BatchUpdateException` partial counts, including repeated identical commands with different outcomes.
   - Exit criteria: an H2 prepared batch containing duplicate deletes replays counts `[1, 0]` through Kafka/WireMock; unit coverage verifies plain/prepared batches, large counts, count sentinels, and partial failures.
-- [ ] `deferred` Transaction effects (`commit` / `rollback`) are not captured as query results; the mock treats them as no-ops and only tracks `autoCommit` state. Revisit only if replay needs transactional data changes.
+- [ ] `deferred` Transaction data effects (`commit` / `rollback`) are not captured as query results; replay remains stateless. `commit` closes open ResultSets to honor JDBC close-at-commit behavior, while `rollback` remains a no-op. Revisit only if replay needs transactional data changes.
 - [x] `done` `GET /users/{id}`, `PUT /users/{id}`, `DELETE /users/{id}` covered in both flows; H2 verifies persistence, while mock verifies each captured operation response without claiming mutable database state.
   - Exit criteria: successful GET/PUT/DELETE and not-found GET responses are asserted for H2 and mockjdbc profiles; mock replay remains explicitly stateless.
 

@@ -212,7 +212,7 @@ public final class ConnectionFactory {
                                 () -> {
                                     try {
                                         statements.close();
-                                    } catch (RuntimeException ignored) {
+                                    } catch (SQLException | RuntimeException ignored) {
                                         // the connection is already marked closed; releasing
                                         // resources is best effort
                                     }
@@ -221,13 +221,22 @@ public final class ConnectionFactory {
                     });
 
             // ── transaction ──────────────────────────────────────────────────
-            d.put(c.getMethod("commit"), args -> null); // no-op
+            d.put(
+                    c.getMethod("commit"),
+                    args -> {
+                        statements.closeOpenResultSets();
+                        return null;
+                    });
             d.put(c.getMethod("rollback"), args -> null); // no-op
             d.put(c.getMethod("rollback", Savepoint.class), args -> null); // no-op
             d.put(
                     c.getMethod("setAutoCommit", boolean.class),
                     args -> {
-                        transaction.setAutoCommit((boolean) args[0]);
+                        var autoCommit = (boolean) args[0];
+                        if (autoCommit && !transaction.getAutoCommit()) {
+                            statements.closeOpenResultSets();
+                        }
+                        transaction.setAutoCommit(autoCommit);
                         return null;
                     });
             d.put(c.getMethod("getAutoCommit"), args -> transaction.getAutoCommit());

@@ -48,11 +48,16 @@ final class ResultSetFactory {
     private ResultSetFactory() {}
 
     static ResultSet create(SerializedResultSet serializedResultSet) throws SQLException {
+        return create(serializedResultSet, new ResultSetRegistry());
+    }
+
+    static ResultSet create(SerializedResultSet serializedResultSet, ResultSetRegistry resultSets)
+            throws SQLException {
         if (serializedResultSet.getMetadataCount() == 0) {
             if (serializedResultSet.getRowsCount() > 0) {
                 throw new SQLException("Cannot create rows without column metadata");
             }
-            return emptyResultSet();
+            return resultSets.track(emptyResultSet());
         }
 
         try {
@@ -66,7 +71,9 @@ final class ResultSetFactory {
 
             rowSet.moveToCurrentRow();
             rowSet.beforeFirst();
-            return rowSet;
+            rowSet.setType(ResultSet.TYPE_FORWARD_ONLY);
+            rowSet.setConcurrency(ResultSet.CONCUR_READ_ONLY);
+            return resultSets.track(rowSet);
         } catch (SQLException e) {
             throw e;
         } catch (Exception e) {

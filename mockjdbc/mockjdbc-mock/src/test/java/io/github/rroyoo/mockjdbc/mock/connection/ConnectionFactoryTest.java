@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.rroyoo.mockjdbc.mock.driver.MockConfig;
 import java.sql.Connection;
 import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.util.Properties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -171,11 +173,23 @@ class ConnectionFactoryTest {
 
     @Test
     @DisplayName(
-            "Given a connection, when setHoldability is set to HOLD_CURSORS_OVER_COMMIT, then getHoldability returns HOLD_CURSORS_OVER_COMMIT")
-    void shouldReturnHoldCursorsAfterHoldabilityIsSet() throws Exception {
+            "Given a connection, when setHoldability is set to HOLD_CURSORS_OVER_COMMIT, then it throws SQLFeatureNotSupportedException")
+    void shouldRejectHoldCursorsOverCommitHoldability() throws Exception {
         var connection = ConnectionFactory.create(mockConfig());
-        connection.setHoldability(ResultSet.HOLD_CURSORS_OVER_COMMIT);
-        assertEquals(ResultSet.HOLD_CURSORS_OVER_COMMIT, connection.getHoldability());
+        assertThrows(
+                SQLFeatureNotSupportedException.class,
+                () -> connection.setHoldability(ResultSet.HOLD_CURSORS_OVER_COMMIT));
+        assertEquals(ResultSet.CLOSE_CURSORS_AT_COMMIT, connection.getHoldability());
+    }
+
+    @Test
+    @DisplayName(
+            "Given a connection, when an invalid holdability is set, then it throws SQLException")
+    void shouldRejectInvalidHoldability() throws Exception {
+        var connection = ConnectionFactory.create(mockConfig());
+
+        assertThrows(SQLException.class, () -> connection.setHoldability(0));
+        assertEquals(ResultSet.CLOSE_CURSORS_AT_COMMIT, connection.getHoldability());
     }
 
     // -- setCatalog / getCatalog --
