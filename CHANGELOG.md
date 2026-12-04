@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.0-beta.2](https://github.com/rroyoo/mockjdbc-foundation/compare/v0.1.0-beta.1...v0.1.0-beta.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **mock:** enforce ResultSet cursor semantics ([#52](https://github.com/rroyoo/mockjdbc-foundation/issues/52)) ([bf3ab96](https://github.com/rroyoo/mockjdbc-foundation/commit/bf3ab965602343438bc20b7450a6bd5cf73b91dc))
+* **mock:** reject unsupported Statement convenience methods ([#50](https://github.com/rroyoo/mockjdbc-foundation/issues/50)) ([6fdd4ae](https://github.com/rroyoo/mockjdbc-foundation/commit/6fdd4ae2520dd6161249c1502946ceec2e81224d))
+
 ## [0.1.0-beta.1](https://github.com/rroyoo/mockjdbc-foundation/compare/v0.1.0-beta.0...v0.1.0-beta.1) (2026-11-27)
 
 
