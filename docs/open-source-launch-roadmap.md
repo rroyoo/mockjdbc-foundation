@@ -78,7 +78,7 @@ Statuses: `done`, `partial`, `open`, `deferred`, `blocked`.
 
 **Exit criteria:** the site builds in CI, is available from the repository, and a new user can complete the end-to-end tutorial by following it without undocumented local setup. **Met**: the main-branch build and GitHub Pages deployment succeeded, and the published site returned HTTP 200.
 
-### 4. Prepare and validate Maven beta artifacts (`partial`)
+### 4. Prepare and validate Maven beta artifacts (`done`)
 
 - [x] Decide the exact artifact set. The likely set is the parent POM plus the reusable reactor modules; keep `mockjdbc-spring-users` as a sample rather than a published library. **Confirmed: `mockjdbc` (parent), `mockjdbc-proto`, `mockjdbc-mock`, `mockjdbc-proxy`, `mockjdbc-wiremock`.**
 - [x] Complete inherited Maven metadata: project name and description, URL, license, SCM, developers, and any other Central-required fields.
@@ -86,13 +86,13 @@ Statuses: `done`, `partial`, `open`, `deferred`, `blocked`.
 - [x] Configure publication through the Maven Central Portal, keeping credentials in protected GitHub Actions secrets or environments. Done via `central-publishing-maven-plugin` (`autoPublish=false`) and the `.github/workflows/release.yml` workflow, gated behind a `maven-central-release` GitHub Environment.
 - [x] Configure Conventional Commit release automation. `.github/workflows/release-please.yml` creates or updates a release pull request with the beta version and changelog; merging it creates a GitHub prerelease/tag, which triggers Maven Central staging.
 - [x] Publish only from an intentional version tag or an explicit manual release dispatch. Do not publish from pull requests or ordinary CI builds. The workflow is gated by the `maven-central-release` environment; configure environment reviewers if approval is required before credentials are released. `autoPublish=false` means every staged bundle still needs a manual "Publish" click in Central Portal.
-- [ ] Test the released coordinates from a clean consumer project that does not depend on reactor outputs or pre-installed snapshot artifacts; also run the sample against those published coordinates.
+- [x] Test the released coordinates from a clean consumer project that does not depend on reactor outputs or pre-installed snapshot artifacts; also run the sample against those published coordinates. **Verified 2026-12-04:** the isolated clean-consumer smoke test passed (1/1); the sample's `mvn -B -ntp -Dmockjdbc.version=0.1.0-beta.1 -Dmaven.repo.local=<isolated-repo> verify` passed all 24 tests, including the end-to-end record/replay test, with no failures or skips. The resolved MockJDBC coordinates were `0.1.0-beta.1`, with no `SNAPSHOT` dependencies.
 - [x] Document module-specific runtime requirements, especially the WireMock extension packaging and its provided WireMock/gRPC runtime dependencies. See [`mockjdbc-wiremock/README.md`](../mockjdbc/mockjdbc-wiremock/README.md#packaging-and-runtime-requirements-for-publication).
 - [x] Treat every Central beta version as permanent and immutable. Use a new version for each beta (for example, `0.1.0-beta.1`, `0.1.0-beta.2`); use a non-Central repository for disposable builds. The Release Please manifest now records `0.1.0-beta.1`; the parent POM's CI-friendly `revision` property defaults to `0.1.0-SNAPSHOT` for local/dev builds, while the release workflow overrides it with `-Drevision=<tag-derived-version>`.
 
 **First beta publication:** `v0.1.0-beta.1` was released on 2026-11-27. The release workflow stages artifacts through the Central Portal; because `autoPublish=false`, a maintainer must still manually publish each staged bundle. Release credentials remain in the protected GitHub environment and must not be committed.
 
-**Exit criteria:** all intended artifacts resolve in a clean consumer project, their metadata and signatures are valid, and the sample runs using those published coordinates. Clean-consumer and sample verification remain open.
+**Exit criteria:** all intended artifacts resolve in a clean consumer project, their metadata and signatures are valid, and the sample runs using those published coordinates. **Met:** all four published artifacts resolved in the isolated consumer, and the sample passed against the published beta coordinates.
 
 ### 5. Launch the beta and invite the community (`partial`)
 
@@ -118,7 +118,7 @@ Statuses: `done`, `partial`, `open`, `deferred`, `blocked`.
 
 - License and public scope decisions must precede external contributions and public artifact publication.
 - The root README and Docusaurus site now document the published beta coordinates.
-- The first beta is published; a clean-consumer test against published artifacts remains outstanding and should be completed before treating onboarding as verified.
+- The first beta is published; clean-consumer resolution and the sample's end-to-end run against published beta coordinates passed on 2026-12-04.
 - The existing reactor/sample CI is the foundation. Add documentation and release workflows without replacing the current test, Protobuf compatibility, or CodeQL checks.
 - Data masking and bridge retries may be considered based on debugging use cases, but production deployment readiness is not a launch gate. Documentation must still explain the handling of captured SQL, parameters, and results.
 
