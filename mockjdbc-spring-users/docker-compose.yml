@@ -39,17 +39,16 @@ services:
     volumes:
       - wiremock_extensions:/extensions
 
-  # ─── Copies the Kafka→WireMock bridge JAR into the extensions volume ──────────
-  # Prerequisite: cd mockjdbc && mvn -pl mockjdbc-wiremock -am package -DskipTests
+  # ─── Copies the Maven-resolved Kafka→WireMock bridge JAR into the extensions volume
   wiremock-kafka-bridge-extension:
     image: mirror.gcr.io/library/debian:12.15-slim
     pull_policy: if_not_present
     command:
       - /bin/sh
       - -ec
-      - cp /bridge/mockjdbc-wiremock-0.1.0-SNAPSHOT.jar /extensions/
+      - cp /bridge/mockjdbc-wiremock.jar /extensions/
     volumes:
-      - ../mockjdbc/mockjdbc-wiremock/target:/bridge:ro
+      - ./target/wiremock-bridge:/bridge:ro
       - wiremock_extensions:/extensions
 
   # ─── Compiles the .proto to a binary descriptor for WireMock gRPC ────────────
