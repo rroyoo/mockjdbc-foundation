@@ -1,5 +1,7 @@
 package io.github.rroyoo.mockjdbc.mock.statement;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,6 +13,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -31,6 +34,50 @@ class ResultSetRegistryTest {
     void shouldCloseAndRejectResultSetsRegisteredDuringStatementShutdown() throws Exception {
         var statementRegistry = new ResultSetRegistry().createChild();
         assertClosesAndRejectsLateRegistration(statementRegistry, statementRegistry);
+    }
+
+    @Test
+    @DisplayName(
+            "Given multiple cursor close failures, when shutdown runs, then failures are suppressed and late registrations are rejected")
+    void shouldAggregateCloseFailuresAndRejectRegistrationAfterShutdown() throws Exception {
+        var registry = new ResultSetRegistry();
+        var firstFailure = new SQLException("first close failure");
+        var secondFailure = new SQLException("second close failure");
+        var firstClosed = new AtomicBoolean();
+        var secondClosed = new AtomicBoolean();
+        var firstCloseAttempts = new AtomicInteger();
+        var secondCloseAttempts = new AtomicInteger();
+        var first =
+                registry.track(
+                        resultSetThatFailsOnce(firstClosed, firstCloseAttempts, firstFailure));
+        var second =
+                registry.track(
+                        resultSetThatFailsOnce(secondClosed, secondCloseAttempts, secondFailure));
+
+        var failure = assertThrows(SQLException.class, registry::close);
+
+        assertEquals(1, firstCloseAttempts.get());
+        assertEquals(1, secondCloseAttempts.get());
+        assertTrue(failure == firstFailure || failure == secondFailure);
+        assertEquals(1, failure.getSuppressed().length);
+        assertSame(
+                failure == firstFailure ? secondFailure : firstFailure, failure.getSuppressed()[0]);
+
+        var lateClosed = new AtomicBoolean();
+        var rejection =
+                assertThrows(
+                        SQLException.class,
+                        () -> registry.track(resultSet(lateClosed, null, null)));
+        assertEquals("ResultSet registry is closed", rejection.getMessage());
+        assertTrue(lateClosed.get());
+
+        registry.close();
+        assertEquals(2, firstCloseAttempts.get());
+        assertEquals(2, secondCloseAttempts.get());
+        assertTrue(first.isClosed());
+        assertTrue(second.isClosed());
+        assertTrue(firstClosed.get());
+        assertTrue(secondClosed.get());
     }
 
     private void assertClosesAndRejectsLateRegistration(
@@ -67,6 +114,25 @@ class ResultSetRegistryTest {
             releaseClose.countDown();
             executor.shutdownNow();
         }
+    }
+
+    private static ResultSet resultSetThatFailsOnce(
+            AtomicBoolean closed, AtomicInteger closeAttempts, SQLException firstFailure) {
+        return (ResultSet)
+                Proxy.newProxyInstance(
+                        ResultSet.class.getClassLoader(),
+                        new Class<?>[] {ResultSet.class},
+                        (proxy, method, args) -> {
+                            if (method.getName().equals("close")) {
+                                if (closeAttempts.incrementAndGet() == 1) {
+                                    throw firstFailure;
+                                }
+                                closed.set(true);
+                                return null;
+                            }
+                            throw new SQLFeatureNotSupportedException(
+                                    "Unexpected ResultSet method: " + method.getName());
+                        });
     }
 
     private static ResultSet resultSet(
