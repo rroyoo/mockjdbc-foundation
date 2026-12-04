@@ -260,23 +260,11 @@ final class StatementQueryHandler {
     }
 
     void closeResultSets() throws SQLException {
-        SQLException failure = null;
         try {
-            executionState.closeCurrentResultSet();
-        } catch (SQLException e) {
-            failure = e;
-        }
-        try {
-            generatedKeys.clearGeneratedKeys();
-        } catch (SQLException e) {
-            if (failure == null) {
-                failure = e;
-            } else if (failure != e) {
-                failure.addSuppressed(e);
-            }
-        }
-        if (failure != null) {
-            throw failure;
+            resultSets.close();
+        } finally {
+            executionState.clearResultSetReference();
+            generatedKeys.clearClosedReference();
         }
     }
 

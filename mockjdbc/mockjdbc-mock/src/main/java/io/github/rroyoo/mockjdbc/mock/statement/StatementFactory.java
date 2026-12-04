@@ -177,14 +177,15 @@ public final class StatementFactory implements AutoCloseable {
     private Statement buildStatement() throws SQLException {
         try {
             var lifecycle = new StatementLifecycleHandler();
+            var statementResultSets = resultSets.createChild();
             var warnings = new StatementWarningsHandler();
             var config = new StatementConfigHandler();
             var executionState = new StatementExecutionStateHandler();
-            var generatedKeys = new GeneratedKeysHandler(resultSets);
+            var generatedKeys = new GeneratedKeysHandler(statementResultSets);
             var misc = new StatementMiscHandler(mockConfig, lifecycle);
             var query =
                     new StatementQueryHandler(
-                            client, lifecycle, executionState, generatedKeys, resultSets);
+                            client, lifecycle, executionState, generatedKeys, statementResultSets);
 
             return (Statement)
                     Proxy.newProxyInstance(
@@ -201,10 +202,11 @@ public final class StatementFactory implements AutoCloseable {
             throws SQLException {
         try {
             var lifecycle = new StatementLifecycleHandler();
+            var statementResultSets = resultSets.createChild();
             var warnings = new StatementWarningsHandler();
             var config = new StatementConfigHandler();
             var executionState = new StatementExecutionStateHandler();
-            var generatedKeys = new GeneratedKeysHandler(resultSets);
+            var generatedKeys = new GeneratedKeysHandler(statementResultSets);
             var misc = new StatementMiscHandler(mockConfig, lifecycle);
             var prepared =
                     new PreparedStatementQueryHandler(
@@ -214,7 +216,7 @@ public final class StatementFactory implements AutoCloseable {
                             generatedKeys,
                             returnGeneratedKeys,
                             sql,
-                            resultSets);
+                            statementResultSets);
 
             return (PreparedStatement)
                     Proxy.newProxyInstance(
@@ -230,10 +232,11 @@ public final class StatementFactory implements AutoCloseable {
     private CallableStatement buildCallableStatement(String sql) throws SQLException {
         try {
             var lifecycle = new StatementLifecycleHandler();
+            var statementResultSets = resultSets.createChild();
             var warnings = new StatementWarningsHandler();
             var config = new StatementConfigHandler();
             var executionState = new StatementExecutionStateHandler();
-            var generatedKeys = new GeneratedKeysHandler(resultSets);
+            var generatedKeys = new GeneratedKeysHandler(statementResultSets);
             var misc = new StatementMiscHandler(mockConfig, lifecycle);
             var callable =
                     new PreparedStatementQueryHandler(
@@ -243,7 +246,7 @@ public final class StatementFactory implements AutoCloseable {
                             generatedKeys,
                             false,
                             sql,
-                            resultSets);
+                            statementResultSets);
             var outParams = new CallableStatementOutParamHandler(lifecycle);
             callable.onOutParameters(outParams::applyOutValues);
 

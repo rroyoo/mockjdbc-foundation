@@ -3,6 +3,7 @@ package io.github.rroyoo.mockjdbc.mock.statement;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -34,6 +35,11 @@ import java.sql.Types;
 import java.sql.Wrapper;
 import java.util.Calendar;
 import java.util.Properties;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
@@ -523,6 +529,54 @@ class StatementFactoryTest {
 
             assertTrue(resultSet.isClosed());
         }
+    }
+
+    @Test
+    @DisplayName(
+            "Given in-flight queries from each statement family, when the statement closes, then late ResultSets are rejected")
+    void shouldRejectInFlightQueriesAfterStatementCloses() throws Exception {
+        var response =
+                mockedQuery(
+                        singleColumnResultSet(
+                                "greeting",
+                                "greeting",
+                                JdbcValue.newBuilder().setStringVal("hello").build()));
+        var statement = statementFactory.createStatement();
+        assertInFlightResultIsRejectedAfterStatementClose(
+                statement, () -> statement.executeQuery("SELECT greeting"), response);
+
+        var preparedStatement = statementFactory.prepareStatement("SELECT greeting");
+        assertInFlightResultIsRejectedAfterStatementClose(
+                preparedStatement, preparedStatement::executeQuery, response);
+
+        var callableStatement = statementFactory.prepareCall("{ call greeting() }");
+        assertInFlightResultIsRejectedAfterStatementClose(
+                callableStatement, callableStatement::executeQuery, response);
+    }
+
+    @Test
+    @DisplayName(
+            "Given in-flight generated keys, when a Statement or PreparedStatement closes, then late keys are rejected")
+    void shouldRejectInFlightGeneratedKeysAfterStatementCloses() throws Exception {
+        var response =
+                MockedQuery.newBuilder()
+                        .setUpdateCount(1)
+                        .setGeneratedKeys(twoRowResultSet("id", "id"))
+                        .build();
+        var statement = statementFactory.createStatement();
+        assertInFlightResultIsRejectedAfterStatementClose(
+                statement,
+                () ->
+                        statement.executeUpdate(
+                                "UPDATE users SET active=true",
+                                java.sql.Statement.RETURN_GENERATED_KEYS),
+                response);
+
+        var preparedStatement =
+                statementFactory.prepareStatement(
+                        "UPDATE users SET active=?", java.sql.Statement.RETURN_GENERATED_KEYS);
+        assertInFlightResultIsRejectedAfterStatementClose(
+                preparedStatement, preparedStatement::executeUpdate, response);
     }
 
     @Test
@@ -1475,6 +1529,47 @@ class StatementFactoryTest {
         assertEquals(123L, req.getParameters(0).getValue().getLongVal());
         assertEquals(Types.VARCHAR, req.getParameters(1).getSqlType());
         assertEquals("42", req.getParameters(1).getValue().getStringVal());
+    }
+
+    private void assertInFlightResultIsRejectedAfterStatementClose(
+            Statement statement, Callable<?> operation, MockedQuery response) throws Exception {
+        var requestReceived = new CountDownLatch(1);
+        var releaseResponse = new CountDownLatch(1);
+        service.responder =
+                request -> {
+                    requestReceived.countDown();
+                    awaitResponseRelease(releaseResponse);
+                    return response;
+                };
+        var executor = Executors.newSingleThreadExecutor();
+
+        try {
+            var execution = executor.submit(operation);
+            assertTrue(requestReceived.await(10, TimeUnit.SECONDS));
+
+            statement.close();
+            releaseResponse.countDown();
+
+            var failure =
+                    assertThrows(
+                            ExecutionException.class, () -> execution.get(10, TimeUnit.SECONDS));
+            assertInstanceOf(SQLException.class, failure.getCause());
+        } finally {
+            releaseResponse.countDown();
+            executor.shutdownNow();
+            statement.close();
+        }
+    }
+
+    private static void awaitResponseRelease(CountDownLatch releaseResponse) {
+        try {
+            if (!releaseResponse.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timed out waiting for statement closure");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for statement closure", e);
+        }
     }
 
     private static MockConfig mockConfig(int port) {

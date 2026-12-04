@@ -58,4 +58,8 @@ final class GeneratedKeysHandler {
             generatedKeys.set(null);
         }
     }
+
+    synchronized void clearClosedReference() {
+        generatedKeys.set(null);
+    }
 }

@@ -20,19 +20,35 @@ class ResultSetRegistryTest {
     @DisplayName(
             "Given connection shutdown during cursor closure, when a ResultSet registers, then it is closed and rejected")
     void shouldCloseAndRejectResultSetsRegisteredDuringShutdown() throws Exception {
-        var registry = new ResultSetRegistry();
+        var connectionRegistry = new ResultSetRegistry();
+        assertClosesAndRejectsLateRegistration(
+                connectionRegistry, connectionRegistry.createChild());
+    }
+
+    @Test
+    @DisplayName(
+            "Given statement shutdown during cursor closure, when a ResultSet registers, then it is closed and rejected")
+    void shouldCloseAndRejectResultSetsRegisteredDuringStatementShutdown() throws Exception {
+        var statementRegistry = new ResultSetRegistry().createChild();
+        assertClosesAndRejectsLateRegistration(statementRegistry, statementRegistry);
+    }
+
+    private void assertClosesAndRejectsLateRegistration(
+            ResultSetRegistry shutdownRegistry, ResultSetRegistry registrationRegistry)
+            throws Exception {
         var closeStarted = new CountDownLatch(1);
         var releaseClose = new CountDownLatch(1);
         var existingDelegateClosed = new AtomicBoolean();
         var existing =
-                registry.track(resultSet(existingDelegateClosed, closeStarted, releaseClose));
+                registrationRegistry.track(
+                        resultSet(existingDelegateClosed, closeStarted, releaseClose));
         var executor = Executors.newSingleThreadExecutor();
 
         try {
             var shutdown =
                     executor.submit(
                             () -> {
-                                registry.close();
+                                shutdownRegistry.close();
                                 return null;
                             });
             assertTrue(closeStarted.await(5, TimeUnit.SECONDS));
@@ -40,7 +56,7 @@ class ResultSetRegistryTest {
             var lateDelegateClosed = new AtomicBoolean();
             assertThrows(
                     SQLException.class,
-                    () -> registry.track(resultSet(lateDelegateClosed, null, null)));
+                    () -> registrationRegistry.track(resultSet(lateDelegateClosed, null, null)));
             assertTrue(lateDelegateClosed.get());
 
             releaseClose.countDown();

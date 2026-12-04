@@ -77,4 +77,8 @@ final class StatementExecutionStateHandler {
             currentResultSet.compareAndSet(existing, null);
         }
     }
+
+    void clearResultSetReference() {
+        currentResultSet.set(null);
+    }
 }
