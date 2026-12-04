@@ -3,6 +3,7 @@ package io.github.rroyoo.mockjdbc.mock.statement;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -16,6 +17,7 @@ import io.github.rroyoo.mockjdbc.mock.MockedQuery;
 import io.github.rroyoo.mockjdbc.mock.QueryLookupRequest;
 import io.github.rroyoo.mockjdbc.mock.Row;
 import io.github.rroyoo.mockjdbc.mock.SerializedResultSet;
+import io.github.rroyoo.mockjdbc.mock.connection.ConnectionFactory;
 import io.github.rroyoo.mockjdbc.mock.driver.MockConfig;
 import io.grpc.Server;
 import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder;
@@ -33,6 +35,11 @@ import java.sql.Types;
 import java.sql.Wrapper;
 import java.util.Calendar;
 import java.util.Properties;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
@@ -57,6 +64,9 @@ class StatementFactoryTest {
 
     @AfterEach
     void tearDown() throws Exception {
+        if (statementFactory != null) {
+            statementFactory.close();
+        }
         if (server != null) {
             server.shutdownNow();
             server.awaitTermination();
@@ -386,6 +396,213 @@ class StatementFactoryTest {
 
     @Test
     @DisplayName(
+            "Given statement-family creation overloads, when the supported ResultSet modes are requested, then they are accepted")
+    void shouldAcceptSupportedResultSetModesForAllStatementFamilies() throws Exception {
+        var type = java.sql.ResultSet.TYPE_FORWARD_ONLY;
+        var concurrency = java.sql.ResultSet.CONCUR_READ_ONLY;
+        var holdability = java.sql.ResultSet.CLOSE_CURSORS_AT_COMMIT;
+
+        try (var statement = statementFactory.createStatement(type, concurrency);
+                var statementWithHoldability =
+                        statementFactory.createStatement(type, concurrency, holdability);
+                var prepared = statementFactory.prepareStatement("SELECT 1", type, concurrency);
+                var preparedWithHoldability =
+                        statementFactory.prepareStatement(
+                                "SELECT 1", type, concurrency, holdability);
+                var callable = statementFactory.prepareCall("{ call demo() }", type, concurrency);
+                var callableWithHoldability =
+                        statementFactory.prepareCall(
+                                "{ call demo() }", type, concurrency, holdability)) {
+            assertEquals(type, statement.getResultSetType());
+            assertEquals(concurrency, statementWithHoldability.getResultSetConcurrency());
+            assertEquals(holdability, preparedWithHoldability.getResultSetHoldability());
+            assertEquals(type, prepared.getResultSetType());
+            assertEquals(concurrency, callable.getResultSetConcurrency());
+            assertEquals(holdability, callableWithHoldability.getResultSetHoldability());
+        }
+    }
+
+    @Test
+    @DisplayName(
+            "Given statement-family creation overloads, when unsupported or invalid ResultSet modes are requested, then they are rejected explicitly")
+    void shouldRejectUnsupportedAndInvalidResultSetModes() {
+        var forwardOnly = java.sql.ResultSet.TYPE_FORWARD_ONLY;
+        var readOnly = java.sql.ResultSet.CONCUR_READ_ONLY;
+
+        assertThrows(
+                SQLFeatureNotSupportedException.class,
+                () ->
+                        statementFactory.createStatement(
+                                java.sql.ResultSet.TYPE_SCROLL_INSENSITIVE, readOnly));
+        assertThrows(
+                SQLFeatureNotSupportedException.class,
+                () ->
+                        statementFactory.prepareStatement(
+                                "SELECT 1", forwardOnly, java.sql.ResultSet.CONCUR_UPDATABLE));
+        assertThrows(
+                SQLFeatureNotSupportedException.class,
+                () ->
+                        statementFactory.prepareCall(
+                                "{ call demo() }",
+                                forwardOnly,
+                                readOnly,
+                                java.sql.ResultSet.HOLD_CURSORS_OVER_COMMIT));
+        assertThrows(SQLException.class, () -> statementFactory.createStatement(0, readOnly));
+        assertThrows(
+                SQLException.class,
+                () -> statementFactory.prepareStatement("SELECT 1", forwardOnly, 0));
+        assertThrows(
+                SQLException.class,
+                () -> statementFactory.prepareCall("{ call demo() }", forwardOnly, readOnly, 0));
+    }
+
+    @Test
+    @DisplayName(
+            "Given a connection with open ResultSets, when commit or auto-commit re-enable occurs, then the ResultSets are closed")
+    void shouldCloseOpenResultSetsAtCommitAndAutoCommitTransition() throws Exception {
+        service.responder =
+                request ->
+                        mockedQuery(
+                                singleColumnResultSet(
+                                        "greeting",
+                                        "greeting",
+                                        JdbcValue.newBuilder().setStringVal("hello").build()));
+
+        try (var connection = ConnectionFactory.create(mockConfig(server.getPort()));
+                var statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            var committedResultSet = statement.executeQuery("SELECT greeting");
+            connection.commit();
+            assertTrue(committedResultSet.isClosed());
+
+            var autoCommittedResultSet = statement.executeQuery("SELECT greeting");
+            connection.setAutoCommit(true);
+            assertTrue(autoCommittedResultSet.isClosed());
+
+            service.responder = request -> mockedQuery(twoRowResultSet("id", "id"));
+            connection.setAutoCommit(false);
+            statement.executeUpdate(
+                    "UPDATE users SET active=true", java.sql.Statement.RETURN_GENERATED_KEYS);
+            var generatedKeys = statement.getGeneratedKeys();
+            connection.commit();
+            assertTrue(generatedKeys.isClosed());
+        }
+    }
+
+    @Test
+    @DisplayName(
+            "Given a connection with auto-commit enabled, when commit is called, then it throws SQLException without closing ResultSets")
+    void shouldRejectCommitWithAutoCommitEnabledWithoutClosingResultSets() throws Exception {
+        service.responder =
+                request ->
+                        mockedQuery(
+                                singleColumnResultSet(
+                                        "greeting",
+                                        "greeting",
+                                        JdbcValue.newBuilder().setStringVal("hello").build()));
+
+        try (var connection = ConnectionFactory.create(mockConfig(server.getPort()));
+                var statement = connection.createStatement()) {
+            var resultSet = statement.executeQuery("SELECT greeting");
+
+            assertThrows(SQLException.class, connection::commit);
+            assertFalse(resultSet.isClosed());
+        }
+    }
+
+    @Test
+    @DisplayName(
+            "Given a statement with an open ResultSet, when the statement is closed, then the ResultSet is closed")
+    void shouldCloseCurrentResultSetWhenStatementCloses() throws Exception {
+        service.responder =
+                request ->
+                        mockedQuery(
+                                singleColumnResultSet(
+                                        "greeting",
+                                        "greeting",
+                                        JdbcValue.newBuilder().setStringVal("hello").build()));
+
+        try (var statement = statementFactory.createStatement()) {
+            var resultSet = statement.executeQuery("SELECT greeting");
+
+            statement.close();
+
+            assertTrue(resultSet.isClosed());
+        }
+    }
+
+    @Test
+    @DisplayName(
+            "Given in-flight queries from each statement family, when the statement closes, then late ResultSets are rejected")
+    void shouldRejectInFlightQueriesAfterStatementCloses() throws Exception {
+        var response =
+                mockedQuery(
+                        singleColumnResultSet(
+                                "greeting",
+                                "greeting",
+                                JdbcValue.newBuilder().setStringVal("hello").build()));
+        var statement = statementFactory.createStatement();
+        assertInFlightResultIsRejectedAfterStatementClose(
+                statement, () -> statement.executeQuery("SELECT greeting"), response);
+
+        var preparedStatement = statementFactory.prepareStatement("SELECT greeting");
+        assertInFlightResultIsRejectedAfterStatementClose(
+                preparedStatement, preparedStatement::executeQuery, response);
+
+        var callableStatement = statementFactory.prepareCall("{ call greeting() }");
+        assertInFlightResultIsRejectedAfterStatementClose(
+                callableStatement, callableStatement::executeQuery, response);
+    }
+
+    @Test
+    @DisplayName(
+            "Given in-flight generated keys, when a Statement or PreparedStatement closes, then late keys are rejected")
+    void shouldRejectInFlightGeneratedKeysAfterStatementCloses() throws Exception {
+        var response =
+                MockedQuery.newBuilder()
+                        .setUpdateCount(1)
+                        .setGeneratedKeys(twoRowResultSet("id", "id"))
+                        .build();
+        var statement = statementFactory.createStatement();
+        assertInFlightResultIsRejectedAfterStatementClose(
+                statement,
+                () ->
+                        statement.executeUpdate(
+                                "UPDATE users SET active=true",
+                                java.sql.Statement.RETURN_GENERATED_KEYS),
+                response);
+
+        var preparedStatement =
+                statementFactory.prepareStatement(
+                        "UPDATE users SET active=?", java.sql.Statement.RETURN_GENERATED_KEYS);
+        assertInFlightResultIsRejectedAfterStatementClose(
+                preparedStatement, preparedStatement::executeUpdate, response);
+    }
+
+    @Test
+    @DisplayName(
+            "Given a connection with an open ResultSet, when the connection is closed, then the ResultSet is closed")
+    void shouldCloseOpenResultSetsWhenConnectionCloses() throws Exception {
+        service.responder =
+                request ->
+                        mockedQuery(
+                                singleColumnResultSet(
+                                        "greeting",
+                                        "greeting",
+                                        JdbcValue.newBuilder().setStringVal("hello").build()));
+
+        try (var connection = ConnectionFactory.create(mockConfig(server.getPort()));
+                var statement = connection.createStatement()) {
+            var resultSet = statement.executeQuery("SELECT greeting");
+
+            connection.close();
+
+            assertTrue(resultSet.isClosed());
+        }
+    }
+
+    @Test
+    @DisplayName(
             "Given a statement, when setting config values, then getters return updated values")
     void shouldStoreAndReturnStatementConfigValues() throws Exception {
         try (var statement = statementFactory.createStatement()) {
@@ -438,6 +655,43 @@ class StatementFactoryTest {
                 assertEquals(1, generatedKeys.getObject(1));
             }
         }
+    }
+
+    @Test
+    @DisplayName(
+            "Given generated keys, when their statement is closed, then the generated-key ResultSet is closed")
+    void shouldCloseGeneratedKeysWhenStatementCloses() throws Exception {
+        service.responder = request -> mockedQuery(twoRowResultSet("id", "id"));
+
+        var statement = statementFactory.createStatement();
+        statement.executeUpdate(
+                "UPDATE users SET active=true", java.sql.Statement.RETURN_GENERATED_KEYS);
+        var generatedKeys = statement.getGeneratedKeys();
+
+        assertEquals(java.sql.ResultSet.TYPE_FORWARD_ONLY, generatedKeys.getType());
+        assertEquals(java.sql.ResultSet.CONCUR_READ_ONLY, generatedKeys.getConcurrency());
+        assertEquals(java.sql.ResultSet.CLOSE_CURSORS_AT_COMMIT, generatedKeys.getHoldability());
+        assertFalse(generatedKeys.isClosed());
+
+        statement.close();
+
+        assertTrue(generatedKeys.isClosed());
+    }
+
+    @Test
+    @DisplayName(
+            "Given no generated keys, when the statement is closed, then the empty generated-key ResultSet is closed")
+    void shouldCloseEmptyGeneratedKeysWhenStatementCloses() throws Exception {
+        var statement = statementFactory.createStatement();
+        var generatedKeys = statement.getGeneratedKeys();
+
+        assertEquals(java.sql.ResultSet.TYPE_FORWARD_ONLY, generatedKeys.getType());
+        assertEquals(java.sql.ResultSet.CONCUR_READ_ONLY, generatedKeys.getConcurrency());
+        assertEquals(java.sql.ResultSet.CLOSE_CURSORS_AT_COMMIT, generatedKeys.getHoldability());
+
+        statement.close();
+
+        assertTrue(generatedKeys.isClosed());
     }
 
     @Test
@@ -1275,6 +1529,47 @@ class StatementFactoryTest {
         assertEquals(123L, req.getParameters(0).getValue().getLongVal());
         assertEquals(Types.VARCHAR, req.getParameters(1).getSqlType());
         assertEquals("42", req.getParameters(1).getValue().getStringVal());
+    }
+
+    private void assertInFlightResultIsRejectedAfterStatementClose(
+            Statement statement, Callable<?> operation, MockedQuery response) throws Exception {
+        var requestReceived = new CountDownLatch(1);
+        var releaseResponse = new CountDownLatch(1);
+        service.responder =
+                request -> {
+                    requestReceived.countDown();
+                    awaitResponseRelease(releaseResponse);
+                    return response;
+                };
+        var executor = Executors.newSingleThreadExecutor();
+
+        try {
+            var execution = executor.submit(operation);
+            assertTrue(requestReceived.await(10, TimeUnit.SECONDS));
+
+            statement.close();
+            releaseResponse.countDown();
+
+            var failure =
+                    assertThrows(
+                            ExecutionException.class, () -> execution.get(10, TimeUnit.SECONDS));
+            assertInstanceOf(SQLException.class, failure.getCause());
+        } finally {
+            releaseResponse.countDown();
+            executor.shutdownNow();
+            statement.close();
+        }
+    }
+
+    private static void awaitResponseRelease(CountDownLatch releaseResponse) {
+        try {
+            if (!releaseResponse.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timed out waiting for statement closure");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for statement closure", e);
+        }
     }
 
     private static MockConfig mockConfig(int port) {

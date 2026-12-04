@@ -17,9 +17,11 @@ import java.math.BigDecimal;
 import java.sql.Blob;
 import java.sql.Clob;
 import java.sql.Date;
+import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLDataException;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Time;
 import java.sql.Types;
 import java.time.Instant;
@@ -499,10 +501,35 @@ class ResultSetFactoryTest {
             assertFalse(resultSet.next());
             assertEquals(0, resultSet.getRow());
             assertThrows(SQLException.class, () -> resultSet.getString(1));
+        }
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @MethodSource("resultSetsWithAndWithoutRows")
+    @DisplayName(
+            "Given a closed ResultSet, when JDBC methods are called, then SQLException is thrown")
+    void shouldRejectJdbcOperationsAfterClose(String resultSetKind, SerializedResultSet serialized)
+            throws Exception {
+        try (var resultSet = ResultSetFactory.create(serialized)) {
+            resultSet.close();
+
+            assertTrue(resultSet.isClosed());
+            assertEquals(
+                    "ResultSet is closed",
+                    assertThrows(SQLException.class, resultSet::getType).getMessage());
+            assertThrows(
+                    SQLException.class, () -> resultSet.setFetchDirection(ResultSet.FETCH_FORWARD));
+            assertThrows(SQLException.class, resultSet::next);
+
             resultSet.close();
             assertTrue(resultSet.isClosed());
-            assertThrows(SQLException.class, resultSet::next);
         }
+    }
+
+    static Stream<Arguments> resultSetsWithAndWithoutRows() {
+        return Stream.of(
+                Arguments.of("populated ResultSet", singleValue(Types.INTEGER, longValue(7))),
+                Arguments.of("empty ResultSet", SerializedResultSet.getDefaultInstance()));
     }
 
     @Test
@@ -584,6 +611,63 @@ class ResultSetFactoryTest {
             assertEquals("public", resultMetadata.getSchemaName(1));
             assertEquals("sales", resultMetadata.getCatalogName(1));
             assertTrue(resultMetadata.isAutoIncrement(1));
+        }
+    }
+
+    @Test
+    @DisplayName(
+            "Given a populated ResultSet, when reading its modes, then it reports forward-only, read-only and close-at-commit")
+    void shouldExposeSupportedResultSetModes() throws Exception {
+        try (var resultSet =
+                ResultSetFactory.create(
+                        singleValue(Types.INTEGER, JdbcValue.newBuilder().setLongVal(7).build()))) {
+            assertEquals(ResultSet.TYPE_FORWARD_ONLY, resultSet.getType());
+            assertEquals(ResultSet.CONCUR_READ_ONLY, resultSet.getConcurrency());
+            assertEquals(ResultSet.CLOSE_CURSORS_AT_COMMIT, resultSet.getHoldability());
+        }
+    }
+
+    @Test
+    @DisplayName(
+            "Given a forward-only read-only ResultSet, when backward navigation or updates are attempted, then they are explicitly unsupported")
+    void shouldRejectBackwardNavigationAndUpdates() throws Exception {
+        try (var resultSet =
+                ResultSetFactory.create(
+                        singleValue(Types.INTEGER, JdbcValue.newBuilder().setLongVal(7).build()))) {
+            assertThrows(SQLFeatureNotSupportedException.class, resultSet::previous);
+            assertThrows(SQLFeatureNotSupportedException.class, resultSet::beforeFirst);
+            assertThrows(
+                    SQLFeatureNotSupportedException.class,
+                    () -> resultSet.updateString(1, "not allowed"));
+            assertThrows(SQLFeatureNotSupportedException.class, resultSet::updateRow);
+
+            assertTrue(resultSet.next());
+            assertEquals(7, resultSet.getInt(1));
+        }
+    }
+
+    @Test
+    @DisplayName(
+            "Given a ResultSet, when a non-forward fetch direction is requested, then it is explicitly unsupported")
+    void shouldRejectUnsupportedFetchDirections() throws Exception {
+        try (var resultSet =
+                ResultSetFactory.create(
+                        singleValue(Types.INTEGER, JdbcValue.newBuilder().setLongVal(7).build()))) {
+            assertThrows(
+                    SQLFeatureNotSupportedException.class,
+                    () -> resultSet.setFetchDirection(ResultSet.FETCH_REVERSE));
+            assertThrows(SQLException.class, () -> resultSet.setFetchDirection(0));
+        }
+    }
+
+    @Test
+    @DisplayName(
+            "Given an empty ResultSet, when reading its modes, then it reports the same supported contract")
+    void shouldExposeSupportedModesForEmptyResultSet() throws Exception {
+        try (var resultSet = ResultSetFactory.create(SerializedResultSet.getDefaultInstance())) {
+            assertEquals(ResultSet.TYPE_FORWARD_ONLY, resultSet.getType());
+            assertEquals(ResultSet.CONCUR_READ_ONLY, resultSet.getConcurrency());
+            assertEquals(ResultSet.CLOSE_CURSORS_AT_COMMIT, resultSet.getHoldability());
         }
     }
 

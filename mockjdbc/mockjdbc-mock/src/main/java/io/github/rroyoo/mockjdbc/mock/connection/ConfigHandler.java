@@ -3,6 +3,7 @@ package io.github.rroyoo.mockjdbc.mock.connection;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -36,6 +37,13 @@ final class ConfigHandler {
     }
 
     public void setHoldability(int holdability) throws SQLException {
+        if (holdability == ResultSet.HOLD_CURSORS_OVER_COMMIT) {
+            throw new SQLFeatureNotSupportedException(
+                    "ResultSet holdability is not supported: " + holdability);
+        }
+        if (holdability != ResultSet.CLOSE_CURSORS_AT_COMMIT) {
+            throw new SQLException("Invalid ResultSet holdability: " + holdability);
+        }
         this.holdability.set(holdability);
     }
 

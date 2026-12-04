@@ -49,6 +49,7 @@ Implementation sources of truth:
 
 ### Result handling
 - Result-set materialization from serialized payloads must remain deterministic.
+- Statement-family creation overloads accept only forward-only/read-only/close-at-commit modes; all returned ResultSets enforce the same contract, including navigation, update, and lifecycle behavior.
 - Type coverage expansion is incremental and must be documented/tested per slice.
 
 ## Verification policy
@@ -63,6 +64,7 @@ A feature is only considered `implemented` when:
 - [x] Keep `docs/jdbc-supported-surface.md` aligned with implementation.
 - [x] Complete `Connection` high-priority gaps (`nativeSQL`, metadata/type-map, wrappers, validity/abort).
 - [x] Complete statement-family wrapper behavior and explicitly reject modern convenience methods.
+- [x] Define and enforce statement-family ResultSet type, concurrency, and holdability semantics.
 - [x] Expand result-set type fidelity with dedicated tests.
 - [x] Add integration test for `DriverManager` + SPI discovery path.
 - [ ] Ensure exception behavior is consistent with `sql-exception-policy` skill.

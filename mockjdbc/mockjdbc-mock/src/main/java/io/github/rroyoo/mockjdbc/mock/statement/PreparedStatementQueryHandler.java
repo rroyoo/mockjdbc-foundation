@@ -39,6 +39,7 @@ final class PreparedStatementQueryHandler {
     private final GrpcMockQueryClient client;
     private final String sql;
     private final GeneratedKeysHandler generatedKeys;
+    private final ResultSetRegistry resultSets;
     private final boolean returnGeneratedKeys;
     private final Map<Integer, ParameterMetadata> parameters = new TreeMap<>();
     private final List<List<ParameterMetadata>> parameterBatches = new ArrayList<>();
@@ -52,12 +53,31 @@ final class PreparedStatementQueryHandler {
             boolean returnGeneratedKeys,
             String sql) {
         this(
+                mockConfig,
+                lifecycle,
+                executionState,
+                generatedKeys,
+                returnGeneratedKeys,
+                sql,
+                new ResultSetRegistry());
+    }
+
+    PreparedStatementQueryHandler(
+            MockConfig mockConfig,
+            StatementLifecycleHandler lifecycle,
+            StatementExecutionStateHandler executionState,
+            GeneratedKeysHandler generatedKeys,
+            boolean returnGeneratedKeys,
+            String sql,
+            ResultSetRegistry resultSets) {
+        this(
                 new GrpcMockQueryClient(mockConfig),
                 lifecycle,
                 executionState,
                 generatedKeys,
                 returnGeneratedKeys,
-                sql);
+                sql,
+                resultSets);
     }
 
     PreparedStatementQueryHandler(
@@ -67,9 +87,28 @@ final class PreparedStatementQueryHandler {
             GeneratedKeysHandler generatedKeys,
             boolean returnGeneratedKeys,
             String sql) {
+        this(
+                client,
+                lifecycle,
+                executionState,
+                generatedKeys,
+                returnGeneratedKeys,
+                sql,
+                new ResultSetRegistry());
+    }
+
+    PreparedStatementQueryHandler(
+            GrpcMockQueryClient client,
+            StatementLifecycleHandler lifecycle,
+            StatementExecutionStateHandler executionState,
+            GeneratedKeysHandler generatedKeys,
+            boolean returnGeneratedKeys,
+            String sql,
+            ResultSetRegistry resultSets) {
         this.lifecycle = lifecycle;
         this.executionState = executionState;
         this.generatedKeys = generatedKeys;
+        this.resultSets = resultSets;
         this.returnGeneratedKeys = returnGeneratedKeys;
         this.client = client;
         this.sql = sql;
@@ -829,7 +868,7 @@ final class PreparedStatementQueryHandler {
     public ResultSet executeQuery() throws SQLException {
         lifecycle.assertOpen();
         generatedKeys.clearGeneratedKeys();
-        var resultSet = ResultSetFactory.create(execute(sortedParameters()));
+        var resultSet = ResultSetFactory.create(execute(sortedParameters()), resultSets);
         executionState.storeResultSet(resultSet);
         return resultSet;
     }
@@ -844,7 +883,7 @@ final class PreparedStatementQueryHandler {
             executionState.storeUpdateCount(serialized.getRowsCount());
             return false;
         }
-        executionState.storeResultSet(ResultSetFactory.create(serialized));
+        executionState.storeResultSet(ResultSetFactory.create(serialized, resultSets));
         return true;
     }
 
@@ -922,6 +961,15 @@ final class PreparedStatementQueryHandler {
     public ResultSet getGeneratedKeys() throws SQLException {
         lifecycle.assertOpen();
         return generatedKeys.getGeneratedKeys();
+    }
+
+    void closeResultSets() throws SQLException {
+        try {
+            resultSets.close();
+        } finally {
+            executionState.clearResultSetReference();
+            generatedKeys.clearClosedReference();
+        }
     }
 
     public void addBatch() throws SQLException {

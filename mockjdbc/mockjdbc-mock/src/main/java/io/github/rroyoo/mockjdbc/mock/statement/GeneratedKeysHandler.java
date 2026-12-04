@@ -10,20 +10,31 @@ import java.util.concurrent.atomic.AtomicReference;
 final class GeneratedKeysHandler {
 
     private final AtomicReference<ResultSet> generatedKeys = new AtomicReference<>(null);
+    private final ResultSetRegistry resultSets;
 
-    public void clearGeneratedKeys() throws SQLException {
+    GeneratedKeysHandler() {
+        this(new ResultSetRegistry());
+    }
+
+    GeneratedKeysHandler(ResultSetRegistry resultSets) {
+        this.resultSets = resultSets;
+    }
+
+    public synchronized void clearGeneratedKeys() throws SQLException {
         closeCurrent();
     }
 
-    public void storeGeneratedKeys(SerializedResultSet serializedResultSet) throws SQLException {
+    public synchronized void storeGeneratedKeys(SerializedResultSet serializedResultSet)
+            throws SQLException {
         closeCurrent();
-        generatedKeys.set(ResultSetFactory.create(serializedResultSet));
+        generatedKeys.set(ResultSetFactory.create(serializedResultSet, resultSets));
     }
 
-    public ResultSet getGeneratedKeys() throws SQLException {
+    public synchronized ResultSet getGeneratedKeys() throws SQLException {
         var current = generatedKeys.get();
         if (current == null) {
-            return ResultSetFactory.create(emptyGeneratedKeysResultSet());
+            current = ResultSetFactory.create(emptyGeneratedKeysResultSet(), resultSets);
+            generatedKeys.set(current);
         }
         return current;
     }
@@ -41,13 +52,14 @@ final class GeneratedKeysHandler {
     }
 
     private void closeCurrent() throws SQLException {
-        var current = generatedKeys.getAndSet(null);
+        var current = generatedKeys.get();
         if (current != null) {
-            try {
-                current.close();
-            } catch (SQLException ignored) {
-                // Ignore close failures for mock result set implementations.
-            }
+            current.close();
+            generatedKeys.set(null);
         }
+    }
+
+    synchronized void clearClosedReference() {
+        generatedKeys.set(null);
     }
 }

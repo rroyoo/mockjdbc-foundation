@@ -35,9 +35,10 @@ Source of truth:
 **Implemented groups**
 - Lifecycle: `close`, `isClosed`, `isValid`, `abort`
 - Transaction hooks: `setAutoCommit`, `getAutoCommit`, `commit`, `rollback`
-  - Replay tracks `autoCommit` per connection; `commit` and `rollback` are no-ops and do not provide transactional persistence.
+  - Replay tracks `autoCommit` per connection; a successful `commit` requires auto-commit to be disabled and closes open ResultSets. Re-enabling auto-commit also closes them, while `rollback` remains a no-op. Neither operation provides transactional persistence.
 - Savepoint basic hooks: `setSavepoint`, `releaseSavepoint`, `rollback(savepoint)`
 - Config/state: read-only, isolation, holdability, catalog, schema, network timeout
+  - Holdability is fixed at `CLOSE_CURSORS_AT_COMMIT`; `HOLD_CURSORS_OVER_COMMIT` is explicitly unsupported and invalid values raise `SQLException`.
 - Warnings and client info
 - `nativeSQL` (identity; `null` is rejected with `SQLException`)
 - Type map: `getTypeMap`, `setTypeMap` (per-connection state, defensive copies)
@@ -68,8 +69,11 @@ Source of truth:
 - Config (`maxRows`, `largeMaxRows`, timeout, fetch direction/size, result-set config getters)
 - Misc (`setPoolable`, `cancel`, `getConnection`, cursor/escape hooks)
 
-**Partial groups**
-- Overloads carrying result-set type/concurrency/holdability are accepted but not fully enforced end-to-end
+**Result-set modes**
+- Statement-family creation overloads accept only `TYPE_FORWARD_ONLY`, `CONCUR_READ_ONLY`, and `CLOSE_CURSORS_AT_COMMIT`. Other valid modes throw `SQLFeatureNotSupportedException`; invalid constants throw `SQLException`.
+- Returned ResultSets, including generated keys and empty results, report the same modes. Backward navigation, non-forward fetch directions, and row updates are explicitly unsupported.
+- Open ResultSets are closed when their statement or connection closes, on `commit`, and when auto-commit is re-enabled.
+- After closure, ResultSet operations throw `SQLException`, except for `isClosed()` and idempotent `close()`.
 
 **Explicitly unsupported (throw `SQLFeatureNotSupportedException`)**
 - SQL quoting and identifier helpers: `enquoteLiteral`, `enquoteIdentifier`, `isSimpleIdentifier`, `enquoteNCharLiteral`
@@ -120,15 +124,17 @@ Source of truth:
 - 2026-11-22: Empty mock responses without metadata now materialize as zero-column, zero-row `ResultSet` instances, so the default response for unmatched SQL can be consumed without a row-set construction failure.
 - 2026-11-28: `Statement`, `PreparedStatement`, and `CallableStatement` wrapper methods now report their implemented proxy interfaces and unwrap to the proxy itself.
 - 2026-12-04: Modern `Statement` SQL quoting and identifier helpers are explicitly unsupported across all statement-family proxies and throw `SQLFeatureNotSupportedException`.
+- 2026-12-05: Statement-family result-set overloads now enforce forward-only/read-only/close-at-commit modes; returned cursors report and enforce those modes, and close at commit and lifecycle boundaries.
 
 
 ## 7. Result-set materialization (replay side)
 
-`ResultSetFactory` converts the gRPC payload to a `CachedRowSet`:
+`ResultSetFactory` materializes payloads with column metadata as a `CachedRowSet`; a metadata-free empty payload uses an empty `ResultSet` implementation. Both are returned behind a JDBC `ResultSet` policy proxy:
 - Values are coerced to the declared `sqlType` (`TINYINT`/`SMALLINT`/`INTEGER`/`BIGINT`, `REAL`/`FLOAT`/`DOUBLE`, `NUMERIC`/`DECIMAL`, `BOOLEAN`/`BIT`, `DATE`, `TIME`, `TIMESTAMP`); `TINYINT`/`SMALLINT` are returned as `Integer` per the JDBC `getObject` mapping. `BLOB` requires a bytes wire value and is exposed as a JDBC `Blob`; `CLOB` requires a string wire value and is exposed as a JDBC `Clob`. Incompatible wire kinds raise `SQLDataException`. `TIME_WITH_TIMEZONE`/`TIMESTAMP_WITH_TIMEZONE` are rejected with `SQLFeatureNotSupportedException` because the offset is not transported; other types keep the wire kind (string, bytes, ...).
 - Dates and times accept ISO text (`2026-03-17`, `10:15:30`), JDBC timestamp text (`2026-03-17 10:15:30.0`) or protobuf timestamps. A protobuf timestamp converted to SQL `DATE`/`TIME` is interpreted in UTC; SQL `TIMESTAMP` preserves the protobuf instant.
 - Out-of-range, unparsable, or unrepresentable values raise `SQLDataException`; a `DATE` skipped by the JVM default time zone is rejected rather than silently normalized, whether carried as a protobuf timestamp or string. Nulls are preserved and reported through `wasNull`.
 - Rows shorter than the metadata are padded with nulls; rows longer than the metadata raise `SQLException`.
 - An empty payload without column metadata becomes a zero-column, zero-row `ResultSet`; rows without column metadata raise `SQLException`.
+- Every materialized result reports `TYPE_FORWARD_ONLY`, `CONCUR_READ_ONLY`, and `CLOSE_CURSORS_AT_COMMIT`. The policy proxy rejects backward navigation, non-forward fetch directions, and updates so the delegate cannot expose scrollable or updatable behavior.
 - Column metadata preserves name, label, type, type name, precision, scale, nullability, table/schema/catalog names, and auto-increment. For older events without the optional metadata fields, replay keeps the previous defaults: precision/scale zero, nullability unknown, names empty, and auto-increment false. Signedness is still derived from the SQL type.
 - The proxy serializes JDBC `Blob` contents as protobuf bytes and `Clob` contents as protobuf strings; values larger than the supported `int`-sized LOB API range disable capture for that result set without interrupting JDBC iteration.

@@ -71,13 +71,14 @@ final class StatementExecutionStateHandler {
     }
 
     public void closeCurrentResultSet() throws SQLException {
-        var existing = currentResultSet.getAndSet(null);
+        var existing = currentResultSet.get();
         if (existing != null) {
-            try {
-                existing.close();
-            } catch (SQLException ignored) {
-                // Some ResultSet implementations do not support close/isClosed checks consistently.
-            }
+            existing.close();
+            currentResultSet.compareAndSet(existing, null);
         }
+    }
+
+    void clearResultSetReference() {
+        currentResultSet.set(null);
     }
 }
