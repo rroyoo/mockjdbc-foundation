@@ -73,6 +73,7 @@ Source of truth:
 - Statement-family creation overloads accept only `TYPE_FORWARD_ONLY`, `CONCUR_READ_ONLY`, and `CLOSE_CURSORS_AT_COMMIT`. Other valid modes throw `SQLFeatureNotSupportedException`; invalid constants throw `SQLException`.
 - Returned ResultSets, including generated keys and empty results, report the same modes. Backward navigation, non-forward fetch directions, and row updates are explicitly unsupported.
 - Open ResultSets are closed when their statement or connection closes, on `commit`, and when auto-commit is re-enabled.
+- After closure, ResultSet operations throw `SQLException`, except for `isClosed()` and idempotent `close()`.
 
 **Explicitly unsupported (throw `SQLFeatureNotSupportedException`)**
 - SQL quoting and identifier helpers: `enquoteLiteral`, `enquoteIdentifier`, `isSimpleIdentifier`, `enquoteNCharLiteral`

@@ -57,6 +57,15 @@ final class ResultSetPolicyHandler implements InvocationHandler {
 
     private Object invokeJdbcMethod(Object proxy, Method method, Object[] args) throws Throwable {
         var name = method.getName();
+        if (name.equals("isClosed")) {
+            return closed.get();
+        }
+        if (name.equals("close")) {
+            return close(proxy);
+        }
+        if (closed.get()) {
+            throw new SQLException("ResultSet is closed");
+        }
         if (RESULT_SET_MODE_METHODS.contains(name)) {
             return resultSetMode(name);
         }
@@ -65,12 +74,6 @@ final class ResultSetPolicyHandler implements InvocationHandler {
         }
         if (name.equals("isWrapperFor") || name.equals("unwrap")) {
             return invokeWrapperMethod(proxy, name, args);
-        }
-        if (name.equals("isClosed")) {
-            return closed.get();
-        }
-        if (name.equals("close")) {
-            return close(proxy);
         }
         return invokeSupportedMethod(method, args);
     }

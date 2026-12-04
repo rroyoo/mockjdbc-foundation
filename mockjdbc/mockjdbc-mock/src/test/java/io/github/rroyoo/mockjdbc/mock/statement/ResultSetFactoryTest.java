@@ -501,10 +501,35 @@ class ResultSetFactoryTest {
             assertFalse(resultSet.next());
             assertEquals(0, resultSet.getRow());
             assertThrows(SQLException.class, () -> resultSet.getString(1));
+        }
+    }
+
+    @ParameterizedTest(name = "[{index}] {0}")
+    @MethodSource("resultSetsWithAndWithoutRows")
+    @DisplayName(
+            "Given a closed ResultSet, when JDBC methods are called, then SQLException is thrown")
+    void shouldRejectJdbcOperationsAfterClose(String resultSetKind, SerializedResultSet serialized)
+            throws Exception {
+        try (var resultSet = ResultSetFactory.create(serialized)) {
+            resultSet.close();
+
+            assertTrue(resultSet.isClosed());
+            assertEquals(
+                    "ResultSet is closed",
+                    assertThrows(SQLException.class, resultSet::getType).getMessage());
+            assertThrows(
+                    SQLException.class, () -> resultSet.setFetchDirection(ResultSet.FETCH_FORWARD));
+            assertThrows(SQLException.class, resultSet::next);
+
             resultSet.close();
             assertTrue(resultSet.isClosed());
-            assertThrows(SQLException.class, resultSet::next);
         }
+    }
+
+    static Stream<Arguments> resultSetsWithAndWithoutRows() {
+        return Stream.of(
+                Arguments.of("populated ResultSet", singleValue(Types.INTEGER, longValue(7))),
+                Arguments.of("empty ResultSet", SerializedResultSet.getDefaultInstance()));
     }
 
     @Test
