@@ -78,7 +78,7 @@ Completion means the supported debugging/testing workflow is implemented and tes
 - [ ] Raise combined line coverage from the 50% gate toward the 90% target; adopt staged thresholds based on measured coverage.
 - [ ] Pin Maven plugin versions that currently produce model warnings (`maven-jar-plugin` in `mockjdbc-proxy`, `maven-surefire-plugin` in proxy and WireMock); decide whether a Maven Wrapper is needed.
 - [ ] Keep the standalone sample's clean bootstrap documented (`mvn install` for the reactor first); Docker-backed `mockjdbc` profile tests must continue running without skips in CI and may be unavailable locally without Docker.
-- [x] Define the version/tag and package-publication policy and configure tag-triggered publishing. The first beta and clean-consumer validation are tracked in `docs/open-source-launch-roadmap.md`.
+- [x] Define the version/tag and package-publication policy and configure tag-triggered publishing. The first beta (`0.1.0-beta.1`) is published; clean-consumer validation is tracked in `docs/open-source-launch-roadmap.md`.
 
 **Exit criteria:** a clean environment can build the reactor and sample using documented commands; coverage reaches 90% combined or the target is explicitly revised by ADR; required integrations pass in CI; release policy and publishing workflow are documented.
 
@@ -97,14 +97,14 @@ Completion means the supported debugging/testing workflow is implemented and tes
 - **Transaction effects:** `commit` / `rollback` remain no-ops because replay is stateless; revisit only if mutable transactional replay becomes a requirement.
 - **Connection APIs:** `createSQLXML`, request/sharding methods, and unwired JDBC methods remain explicitly unsupported unless a concrete use case changes scope.
 - **Catalog metadata:** `DatabaseMetaData` catalog queries remain unsupported pending a demonstrated need.
-- **Maven Central release:** Conventional Commit release PRs generate the beta version and changelog; merging creates a tag that starts staging. Add the repository Actions secret `RELEASE_PLEASE_TOKEN` before the automation can run. The first release and clean-consumer validation remain pending. See `docs/open-source-launch-roadmap.md`.
+- **Maven Central release:** Conventional Commit release PRs generate the next beta version and changelog; merging creates a tag that starts staging. The first beta (`0.1.0-beta.1`) is published; clean-consumer validation remains pending. See `docs/open-source-launch-roadmap.md`.
 
 ## Sequencing and dependencies
 
 - The JDBC implementation backlog remains paused while the public beta launch is prioritized; narrowly scoped, release-worthy slices may be selected deliberately. Phase 1 remains open for its unchecked statement-contract items.
 - Phase 2 follows the JDBC contract decisions; any Protobuf change must pass the Buf compatibility gate, and intentional breaking changes need an explicit versioning decision.
 - Phase 3 is deferred and is not a production-readiness gate for the debugging/testing scope.
-- Phase 4 quality work can proceed independently; first-beta publication and clean-consumer validation are tracked in the public-launch roadmap.
+- Phase 4 quality work can proceed independently; the first beta is published, while clean-consumer validation is tracked in the public-launch roadmap.
 
 ## Working agreements
 

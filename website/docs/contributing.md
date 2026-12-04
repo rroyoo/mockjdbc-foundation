@@ -36,4 +36,4 @@ MockJDBC tracks its own status transparently rather than aspirationally:
 
 ## Release status
 
-MockJDBC is in **pre-release / beta preparation**. There is no stable `1.0.0` release, and no beta artifacts have been published to Maven Central yet. The planned beta format is `0.x.0-beta.N`; publication requires maintainer credentials and a tagged release, followed by manual publication in the Central Portal. Track the release prerequisites and status in the [open-source launch roadmap](https://github.com/rroyoo/mockjdbc-foundation/blob/main/docs/open-source-launch-roadmap.md).
+MockJDBC's current published release is `0.1.0-beta.1`; there is no stable `1.0.0` release. Maven Central artifacts can be used as described in the [installation guide](getting-started/installation.md). Release-worthy changes advance the beta counter; the tagged artifacts are staged through the release workflow and require manual publication in the Central Portal. Track remaining launch and consumer-validation work in the [open-source launch roadmap](https://github.com/rroyoo/mockjdbc-foundation/blob/main/docs/open-source-launch-roadmap.md).

@@ -7,8 +7,8 @@ slug: /
 
 **MockJDBC is a record/replay toolkit for debugging and testing JDBC-based applications.** It captures real SQL activity from a running application and lets you replay it later as a drop-in JDBC driver, without a live database.
 
-:::caution Status: pre-release / beta preparation
-MockJDBC is a **debugging and testing tool**. It is **not intended for production deployment**, and its JDBC coverage is intentionally partial. Review [Known limitations](reference/known-limitations.md) before adopting it.
+:::caution Status: beta
+Version `0.1.0-beta.1` is available from Maven Central. MockJDBC is a **debugging and testing tool**, **not intended for production deployment**, and its JDBC coverage is intentionally partial. Review [Known limitations](reference/known-limitations.md) before adopting it.
 :::
 
 ## Why MockJDBC
