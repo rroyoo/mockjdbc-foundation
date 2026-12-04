@@ -75,7 +75,7 @@ Conventions: JUnit 5, `@DisplayName` in Given-When-Then, `should...` method name
 
 ## Next recommended slice
 
-All active M1-M7 validation work is complete. The public beta launch in `docs/open-source-launch-roadmap.md` is the current priority; the JDBC implementation backlog remains paused. Add phase-specific integration evidence here when implementation work resumes.
+All active M1-M7 validation work is complete. Public beta artifacts and the sample have since been validated; technical implementation continues in `docs/next-steps.md`. Add phase-specific integration evidence here for future M1-M7 integration changes.
 
 ## Log
 

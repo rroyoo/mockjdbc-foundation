@@ -8,7 +8,7 @@ This roadmap prepares MockJDBC for public adoption: users should be able to unde
 
 MockJDBC is a debugging and testing tool. It is not intended to be deployed in production. This roadmap does not make production deployment readiness or complete JDBC API parity a launch requirement. Documentation must state the supported JDBC surface and known limitations clearly. Because debugging may involve realistic data, document what query parameters and results can be captured and where those events are sent.
 
-The JDBC implementation backlog in [`next-steps.md`](next-steps.md) is separate and remains paused while this launch roadmap is prioritized.
+The JDBC implementation backlog in [`next-steps.md`](next-steps.md) is separate. Beta publication and artifact validation are complete; the remaining community-onboarding work can continue alongside technical improvements.
 
 Statuses: `done`, `partial`, `open`, `deferred`, `blocked`.
 

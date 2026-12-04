@@ -20,8 +20,8 @@ import java.util.concurrent.Executor;
  * Creates mock {@link Connection} instances backed by JDK dynamic proxies.
  *
  * <p>JDK proxy classes are cached by the runtime for a given (ClassLoader, interfaces[]) tuple, so
- * no bytecode is generated after the first call. Only the lightweight {@link InvocationHandler} is
- * allocated per connection, eliminating the ByteBuddy class-generation overhead.
+ * the proxy class is not generated for every connection. Each connection receives a fresh
+ * invocation handler and per-connection handler state.
  */
 public final class ConnectionFactory {
 

@@ -1,12 +1,12 @@
 # Next Steps
 
-Hand-off for continuing project improvements. Last updated: 2026-11-28.
+Hand-off for continuing project improvements. Last updated: 2026-12-04.
 
 Read first: `docs/module-status-matrix.md`, `docs/jdbc-supported-surface.md`, `.github/copilot-instructions.md`.
 
 ## Public open-source launch
 
-The user-facing documentation (Docusaurus), community onboarding, and Maven beta publication plan is tracked separately in [`open-source-launch-roadmap.md`](open-source-launch-roadmap.md). This launch roadmap is prioritized independently; the JDBC implementation backlog below remains paused.
+The user-facing documentation (Docusaurus), community onboarding, and Maven beta publication plan is tracked separately in [`open-source-launch-roadmap.md`](open-source-launch-roadmap.md). The first beta is published and clean-consumer plus sample validation is complete; technical JDBC implementation is active again while community onboarding continues.
 
 ## Current baseline
 
@@ -46,10 +46,10 @@ Completion means the supported debugging/testing workflow is implemented and tes
 
 **Exit criteria:** M1-M7 are complete in `docs/test-validation-roadmap.md`; required end-to-end CI checks pass.
 
-### Phase 1 — Close the mock JDBC statement contract (`open`, paused during public launch)
+### Phase 1 — Close the mock JDBC statement contract (`open`)
 
 - [x] Implement `unwrap` / `isWrapperFor` for `Statement`, `PreparedStatement`, and `CallableStatement`; each proxy reports its implemented interfaces, and unsupported or null unwrap targets fail with `SQLException`.
-- [ ] Implement or explicitly reject modern convenience methods (`enquoteLiteral`, `enquoteIdentifier`, `isSimpleIdentifier`, `enquoteNCharLiteral`).
+- [x] Explicitly reject modern convenience methods (`enquoteLiteral`, `enquoteIdentifier`, `isSimpleIdentifier`, `enquoteNCharLiteral`) with `SQLFeatureNotSupportedException` across statement-family proxies.
 - [ ] Decide and enforce result-set type, concurrency, and holdability semantics for statement-creation overloads.
 - [ ] Inventory remaining prepared-only and callable methods; resolve name-based OUT getters that currently return defaults, INOUT capture limits, and advanced callable types.
 - [ ] Apply the SQL exception policy consistently; do not silently return defaults for unsupported methods.
@@ -78,7 +78,7 @@ Completion means the supported debugging/testing workflow is implemented and tes
 - [ ] Raise combined line coverage from the 50% gate toward the 90% target; adopt staged thresholds based on measured coverage.
 - [ ] Pin Maven plugin versions that currently produce model warnings (`maven-jar-plugin` in `mockjdbc-proxy`, `maven-surefire-plugin` in proxy and WireMock); decide whether a Maven Wrapper is needed.
 - [ ] Keep the standalone sample's clean bootstrap documented (`mvn install` for the reactor first); Docker-backed `mockjdbc` profile tests must continue running without skips in CI and may be unavailable locally without Docker.
-- [x] Define the version/tag and package-publication policy and configure tag-triggered publishing. The first beta (`0.1.0-beta.1`) is published; clean-consumer validation is tracked in `docs/open-source-launch-roadmap.md`.
+- [x] Define the version/tag and package-publication policy and configure tag-triggered publishing. The first beta (`0.1.0-beta.1`) is published; clean-consumer validation is complete and recorded in `docs/open-source-launch-roadmap.md`.
 
 **Exit criteria:** a clean environment can build the reactor and sample using documented commands; coverage reaches 90% combined or the target is explicitly revised by ADR; required integrations pass in CI; release policy and publishing workflow are documented.
 
@@ -97,14 +97,14 @@ Completion means the supported debugging/testing workflow is implemented and tes
 - **Transaction effects:** `commit` / `rollback` remain no-ops because replay is stateless; revisit only if mutable transactional replay becomes a requirement.
 - **Connection APIs:** `createSQLXML`, request/sharding methods, and unwired JDBC methods remain explicitly unsupported unless a concrete use case changes scope.
 - **Catalog metadata:** `DatabaseMetaData` catalog queries remain unsupported pending a demonstrated need.
-- **Maven Central release:** Conventional Commit release PRs generate the next beta version and changelog; merging creates a tag that starts staging. The first beta (`0.1.0-beta.1`) is published; clean-consumer validation remains pending. See `docs/open-source-launch-roadmap.md`.
+- **Maven Central release:** Conventional Commit release PRs generate the next beta version and changelog; merging creates a tag that starts staging. The first beta (`0.1.0-beta.1`) is published, and clean-consumer plus sample validation passed. See `docs/open-source-launch-roadmap.md`.
 
 ## Sequencing and dependencies
 
-- The JDBC implementation backlog remains paused while the public beta launch is prioritized; narrowly scoped, release-worthy slices may be selected deliberately. Phase 1 remains open for its unchecked statement-contract items.
+- Beta publication, clean-consumer validation, and sample E2E verification are complete; the technical JDBC backlog is active again. Community onboarding remains a separate, partial roadmap.
 - Phase 2 follows the JDBC contract decisions; any Protobuf change must pass the Buf compatibility gate, and intentional breaking changes need an explicit versioning decision.
 - Phase 3 is deferred and is not a production-readiness gate for the debugging/testing scope.
-- Phase 4 quality work can proceed independently; the first beta is published, while clean-consumer validation is tracked in the public-launch roadmap.
+- Phase 4 quality work can proceed independently; the first beta is published and clean-consumer validation is complete.
 
 ## Working agreements
 

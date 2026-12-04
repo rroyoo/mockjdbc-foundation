@@ -31,7 +31,7 @@ You own the repository as a whole:
 ## Specialist Delegation
 
 Delegate instead of re-inventing specialist workflows:
-- Use `jdbc-interface-implementer` for ByteBuddy-based JDBC interface implementation work in `ConnectionFactory`, `StatementFactory`, and related handlers.
+- Use `jdbc-interface-implementer` for scoped JDBC interface behavior work in `ConnectionFactory`, `StatementFactory`, and related handlers. Follow the target factory's current dispatch mechanism.
 - Use `wiremock-kafka-bridge-implementer` for WireMock Kafka bridge implementation in `mockjdbc-wiremock`.
 - Use `Plan` when the task is primarily research, sequencing, or backlog shaping.
 
