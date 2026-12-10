@@ -156,7 +156,8 @@ Rows are captured in batches (`rowBatchSize`) during normal iteration. Each batc
 `MockedQuery` event so memory is bounded. Large result sets do not accumulate in RAM.
 An active captured ResultSet is finalized before its Statement closes or executes another command,
 so rows already read are queued for asynchronous publication even when the caller does not
-explicitly close the ResultSet. Unread rows are not fetched.
+explicitly close the ResultSet. Capture finalization does not close the cursor early; the JDBC
+delegate retains control of cursor closure. Unread rows are not fetched.
 - Null column names, labels, and type names are encoded as absent optional protobuf fields; empty
   strings remain present. Older proto3 producers that omitted these fields are interpreted as null.
 - The mock driver's cached ResultSet exposes an absent type name as an empty string.

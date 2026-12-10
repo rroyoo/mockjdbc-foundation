@@ -89,12 +89,12 @@ final class CapturingStatementInvocationHandler implements InvocationHandler {
             throws Throwable {
         if ("close".equals(name)) {
             flushPendingGeneratedKeysCapture();
-            closeActiveResultSet();
+            finalizeActiveResultSetCapture();
             return delegateInvoke(method, args);
         }
 
         if (name.startsWith("execute")) {
-            closeActiveResultSet();
+            finalizeActiveResultSetCapture();
             if (pendingGeneratedKeysCapture != null || activeGeneratedKeys != null) {
                 flushPendingGeneratedKeysCapture();
             }
@@ -338,9 +338,9 @@ final class CapturingStatementInvocationHandler implements InvocationHandler {
         return hasResultSet;
     }
 
-    private void closeActiveResultSet() throws java.sql.SQLException {
+    private void finalizeActiveResultSetCapture() {
         if (activeResultSet != null) {
-            activeResultSet.close();
+            ByteBuddyResultSetWrapperFactory.finalizeCapture(activeResultSet);
             activeResultSet = null;
             pendingResultSet = null;
         }

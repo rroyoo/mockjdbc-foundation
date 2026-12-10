@@ -4,7 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +19,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -565,7 +569,8 @@ class CapturingStatementTest {
                                     latch.countDown();
                                 }),
                         AsyncDispatchConfig.defaults());
-        var rawRs = twoRowResultSet();
+        var rawRs = spy(twoRowResultSet());
+        doThrow(new java.sql.SQLException("cursor close failed")).when(rawRs).close();
         var delegate = mock(Statement.class);
         when(delegate.executeQuery("SELECT id FROM users")).thenReturn(rawRs);
 
@@ -577,6 +582,64 @@ class CapturingStatementTest {
 
         assertTrue(latch.await(2, TimeUnit.SECONDS));
         assertEquals(1L, rowCount.get());
+        verify(delegate).close();
+        capture.close();
+    }
+
+    @Test
+    @DisplayName(
+            "Given closeOnCompletion, when a captured ResultSet closes during re-execution, then the Statement remains open")
+    void shouldKeepStatementOpenWhenReExecutingWithCloseOnCompletion() throws Exception {
+        var closeOnCompletion = new AtomicBoolean();
+        var executing = new AtomicBoolean();
+        var statementClosed = new AtomicBoolean();
+        var delegate = mock(Statement.class);
+        var rawRs = mock(ResultSet.class);
+        when(delegate.executeQuery("SELECT 1")).thenReturn(rawRs);
+        doAnswer(
+                        invocation -> {
+                            closeOnCompletion.set(true);
+                            return null;
+                        })
+                .when(delegate)
+                .closeOnCompletion();
+        doAnswer(
+                        invocation -> {
+                            if (closeOnCompletion.get() && !executing.get()) {
+                                statementClosed.set(true);
+                            }
+                            return null;
+                        })
+                .when(rawRs)
+                .close();
+        when(delegate.executeUpdate("UPDATE users SET active = true"))
+                .thenAnswer(
+                        invocation -> {
+                            executing.set(true);
+                            try {
+                                rawRs.close();
+                            } finally {
+                                executing.set(false);
+                            }
+                            if (statementClosed.get()) {
+                                throw new java.sql.SQLException(
+                                        "Statement closed by closeOnCompletion");
+                            }
+                            return 1;
+                        });
+        var capture =
+                new JdbcExecutionCapture(
+                        "default-datasource",
+                        event -> {},
+                        MockedQueryEventProducer.fromConsumer(query -> {}),
+                        AsyncDispatchConfig.defaults());
+        var statement = capturingProxy(delegate, capture);
+
+        statement.closeOnCompletion();
+        statement.executeQuery("SELECT 1");
+
+        assertEquals(1, statement.executeUpdate("UPDATE users SET active = true"));
+        assertEquals(2, capture.events().size());
         capture.close();
     }
 

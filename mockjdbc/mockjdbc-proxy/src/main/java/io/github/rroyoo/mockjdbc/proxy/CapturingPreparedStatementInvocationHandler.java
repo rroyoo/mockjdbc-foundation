@@ -149,7 +149,7 @@ final class CapturingPreparedStatementInvocationHandler implements InvocationHan
         if ("close".equals(name)) {
             flushPendingCallableCapture();
             flushPendingGeneratedKeysCapture();
-            closeActiveResultSet();
+            finalizeActiveResultSetCapture();
             return delegateInvoke(method, args);
         }
 
@@ -162,7 +162,7 @@ final class CapturingPreparedStatementInvocationHandler implements InvocationHan
         }
 
         if (name.startsWith("execute")) {
-            closeActiveResultSet();
+            finalizeActiveResultSetCapture();
             if (pendingGeneratedKeysCapture != null || activeGeneratedKeys != null) {
                 flushPendingGeneratedKeysCapture();
             }
@@ -423,9 +423,9 @@ final class CapturingPreparedStatementInvocationHandler implements InvocationHan
         return hasResultSet;
     }
 
-    private void closeActiveResultSet() throws java.sql.SQLException {
+    private void finalizeActiveResultSetCapture() {
         if (activeResultSet != null) {
-            activeResultSet.close();
+            ByteBuddyResultSetWrapperFactory.finalizeCapture(activeResultSet);
             activeResultSet = null;
             pendingResultSet = null;
         }
