@@ -74,6 +74,7 @@ final class CapturingPreparedStatementInvocationHandler implements InvocationHan
 
     private PendingGeneratedKeysCapture pendingGeneratedKeysCapture;
     private ResultSet activeGeneratedKeys;
+    private ResultSet activeResultSet;
 
     /**
      * Stores the wrapped ResultSet after {@code execute()} returns {@code true}. Consumed and
@@ -148,6 +149,7 @@ final class CapturingPreparedStatementInvocationHandler implements InvocationHan
         if ("close".equals(name)) {
             flushPendingCallableCapture();
             flushPendingGeneratedKeysCapture();
+            closeActiveResultSet();
             return delegateInvoke(method, args);
         }
 
@@ -159,9 +161,11 @@ final class CapturingPreparedStatementInvocationHandler implements InvocationHan
             return captureGeneratedKeys();
         }
 
-        if (name.startsWith("execute")
-                && (pendingGeneratedKeysCapture != null || activeGeneratedKeys != null)) {
-            flushPendingGeneratedKeysCapture();
+        if (name.startsWith("execute")) {
+            closeActiveResultSet();
+            if (pendingGeneratedKeysCapture != null || activeGeneratedKeys != null) {
+                flushPendingGeneratedKeysCapture();
+            }
         }
         return UNHANDLED;
     }
@@ -319,7 +323,8 @@ final class CapturingPreparedStatementInvocationHandler implements InvocationHan
             capture.captureUpdate(sql, params, 0L, System.currentTimeMillis() - startMs, false, e);
             throw e;
         }
-        return capture.wrapResultSet(sql, params, rawRs, startMs);
+        activeResultSet = capture.wrapResultSet(sql, params, rawRs, startMs);
+        return activeResultSet;
     }
 
     private int captureExecuteUpdate() throws Throwable {
@@ -396,6 +401,7 @@ final class CapturingPreparedStatementInvocationHandler implements InvocationHan
             var rawRs = delegate.getResultSet();
             if (rawRs != null) {
                 pendingResultSet = capture.wrapResultSet(sql, params, rawRs, startMs);
+                activeResultSet = pendingResultSet;
             }
         } else if (hasOutParams) {
             pendingCallableCapture =
@@ -415,6 +421,14 @@ final class CapturingPreparedStatementInvocationHandler implements InvocationHan
             }
         }
         return hasResultSet;
+    }
+
+    private void closeActiveResultSet() throws java.sql.SQLException {
+        if (activeResultSet != null) {
+            activeResultSet.close();
+            activeResultSet = null;
+            pendingResultSet = null;
+        }
     }
 
     private int[] captureExecuteBatch() throws Throwable {

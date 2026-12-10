@@ -549,6 +549,37 @@ class CapturingStatementTest {
         capture.close();
     }
 
+    @Test
+    @DisplayName(
+            "Given an open ResultSet, when its Statement closes, then the captured rows are published")
+    void shouldCaptureResultSetWhenStatementCloses() throws Exception {
+        var latch = new CountDownLatch(1);
+        var rowCount = new AtomicLong(-1);
+        var capture =
+                new JdbcExecutionCapture(
+                        "default-datasource",
+                        event -> {},
+                        MockedQueryEventProducer.fromConsumer(
+                                query -> {
+                                    rowCount.set(query.getRowCount());
+                                    latch.countDown();
+                                }),
+                        AsyncDispatchConfig.defaults());
+        var rawRs = twoRowResultSet();
+        var delegate = mock(Statement.class);
+        when(delegate.executeQuery("SELECT id FROM users")).thenReturn(rawRs);
+
+        var statement = capturingProxy(delegate, capture);
+        var resultSet = statement.executeQuery("SELECT id FROM users");
+        assertTrue(resultSet.next());
+
+        statement.close();
+
+        assertTrue(latch.await(2, TimeUnit.SECONDS));
+        assertEquals(1L, rowCount.get());
+        capture.close();
+    }
+
     // ── execute ───────────────────────────────────────────────────────────────
 
     @Test

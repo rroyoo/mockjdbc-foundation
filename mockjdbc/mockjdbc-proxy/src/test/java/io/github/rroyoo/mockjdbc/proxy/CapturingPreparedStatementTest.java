@@ -273,6 +273,38 @@ class CapturingPreparedStatementTest {
         capture.close();
     }
 
+    @Test
+    @DisplayName(
+            "Given an open PreparedStatement ResultSet, when the statement closes, then captured rows are published")
+    void shouldCaptureResultSetWhenPreparedStatementCloses() throws Exception {
+        var rowCount = new AtomicLong(-1);
+        var latch = new CountDownLatch(1);
+        var capture =
+                new JdbcExecutionCapture(
+                        "default-datasource",
+                        event -> {},
+                        MockedQueryEventProducer.fromConsumer(
+                                query -> {
+                                    rowCount.set(query.getRowCount());
+                                    latch.countDown();
+                                }),
+                        AsyncDispatchConfig.defaults());
+
+        var delegate = mock(PreparedStatement.class);
+        when(delegate.execute()).thenReturn(true);
+        when(delegate.getResultSet()).thenReturn(twoRowResultSet());
+        var statement = capturingProxy(delegate, "SELECT id FROM users", capture);
+        assertTrue(statement.execute());
+        var resultSet = statement.getResultSet();
+        assertTrue(resultSet.next());
+
+        statement.close();
+
+        assertTrue(latch.await(2, TimeUnit.SECONDS));
+        assertEquals(1L, rowCount.get());
+        capture.close();
+    }
+
     // ── execute() → ResultSet path ────────────────────────────────────────────
 
     @Test

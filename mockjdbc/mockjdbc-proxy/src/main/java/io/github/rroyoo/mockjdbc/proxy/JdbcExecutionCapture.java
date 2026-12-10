@@ -369,7 +369,8 @@ public final class JdbcExecutionCapture implements AutoCloseable {
 
     /**
      * Wraps a raw ResultSet with capturing logic. The {@link SerializedResultSet} is emitted to
-     * {@link #captureSelect} when the caller iterates or closes the ResultSet.
+     * {@link #captureSelect} when the ResultSet is exhausted or closed, including when its
+     * Statement closes.
      *
      * @param sql original SQL for the SELECT
      * @param params bound parameters

@@ -35,6 +35,7 @@ final class CapturingStatementInvocationHandler implements InvocationHandler {
     private final JdbcExecutionCapture capture;
     private PendingGeneratedKeysCapture pendingGeneratedKeysCapture;
     private ResultSet activeGeneratedKeys;
+    private ResultSet activeResultSet;
     private final List<String> batchSql = new ArrayList<>();
 
     /**
@@ -88,12 +89,15 @@ final class CapturingStatementInvocationHandler implements InvocationHandler {
             throws Throwable {
         if ("close".equals(name)) {
             flushPendingGeneratedKeysCapture();
+            closeActiveResultSet();
             return delegateInvoke(method, args);
         }
 
-        if (name.startsWith("execute")
-                && (pendingGeneratedKeysCapture != null || activeGeneratedKeys != null)) {
-            flushPendingGeneratedKeysCapture();
+        if (name.startsWith("execute")) {
+            closeActiveResultSet();
+            if (pendingGeneratedKeysCapture != null || activeGeneratedKeys != null) {
+                flushPendingGeneratedKeysCapture();
+            }
         }
 
         if ("getGeneratedKeys".equals(name) && activeGeneratedKeys != null) {
@@ -193,7 +197,8 @@ final class CapturingStatementInvocationHandler implements InvocationHandler {
                     sql, List.of(), 0L, System.currentTimeMillis() - startMs, false, e);
             throw e;
         }
-        return capture.wrapResultSet(sql, List.of(), rawRs, startMs);
+        activeResultSet = capture.wrapResultSet(sql, List.of(), rawRs, startMs);
+        return activeResultSet;
     }
 
     private int[] captureExecuteBatch(Method method) throws Throwable {
@@ -318,6 +323,7 @@ final class CapturingStatementInvocationHandler implements InvocationHandler {
             var rawRs = delegate.getResultSet();
             if (rawRs != null) {
                 pendingResultSet = capture.wrapResultSet(sql, List.of(), rawRs, startMs);
+                activeResultSet = pendingResultSet;
             }
         } else {
             captureUpdate(
@@ -330,6 +336,14 @@ final class CapturingStatementInvocationHandler implements InvocationHandler {
                     requestsGeneratedKeys(args));
         }
         return hasResultSet;
+    }
+
+    private void closeActiveResultSet() throws java.sql.SQLException {
+        if (activeResultSet != null) {
+            activeResultSet.close();
+            activeResultSet = null;
+            pendingResultSet = null;
+        }
     }
 
     static boolean requestsGeneratedKeys(Object[] args) {
