@@ -35,6 +35,14 @@ final class ByteBuddyResultSetWrapperFactory {
         return rowBatchSize;
     }
 
+    static void finalizeCapture(ResultSet resultSet) {
+        var handler = java.lang.reflect.Proxy.getInvocationHandler(resultSet);
+        if (!(handler instanceof ConsumptionTrackingInvocationHandler captureHandler)) {
+            throw new IllegalArgumentException("ResultSet is not a capture wrapper");
+        }
+        captureHandler.finalizeCapture();
+    }
+
     /**
      * Wraps the given ResultSet in a JDK proxy that captures rows during iteration and emits a
      * {@link SerializedResultSet} to {@code onConsumed} when the ResultSet is exhausted or closed.
@@ -135,6 +143,10 @@ final class ByteBuddyResultSetWrapperFactory {
                         "ResultSet capture failed; capture disabled for this result set",
                         e);
             }
+        }
+
+        private void finalizeCapture() {
+            captureAfterInvocation("close", null);
         }
 
         private void captureCurrentRow() throws SQLException {
