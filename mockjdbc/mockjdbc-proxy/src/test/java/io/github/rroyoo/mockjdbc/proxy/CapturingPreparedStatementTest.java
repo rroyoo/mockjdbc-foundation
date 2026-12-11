@@ -5,7 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +19,7 @@ import java.sql.Types;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
@@ -270,6 +274,98 @@ class CapturingPreparedStatementTest {
         assertTrue(
                 protoEvent.get().getPreparedStatement().getParameters(0).getValue().getBoolVal());
 
+        capture.close();
+    }
+
+    @Test
+    @DisplayName(
+            "Given an open PreparedStatement ResultSet, when the statement closes, then captured rows are published")
+    void shouldCaptureResultSetWhenPreparedStatementCloses() throws Exception {
+        var rowCount = new AtomicLong(-1);
+        var latch = new CountDownLatch(1);
+        var capture =
+                new JdbcExecutionCapture(
+                        "default-datasource",
+                        event -> {},
+                        MockedQueryEventProducer.fromConsumer(
+                                query -> {
+                                    rowCount.set(query.getRowCount());
+                                    latch.countDown();
+                                }),
+                        AsyncDispatchConfig.defaults());
+
+        var delegate = mock(PreparedStatement.class);
+        var rawRs = spy(twoRowResultSet());
+        doThrow(new java.sql.SQLException("cursor close failed")).when(rawRs).close();
+        when(delegate.execute()).thenReturn(true);
+        when(delegate.getResultSet()).thenReturn(rawRs);
+        var statement = capturingProxy(delegate, "SELECT id FROM users", capture);
+        assertTrue(statement.execute());
+        var resultSet = statement.getResultSet();
+        assertTrue(resultSet.next());
+
+        statement.close();
+
+        assertTrue(latch.await(2, TimeUnit.SECONDS));
+        assertEquals(1L, rowCount.get());
+        verify(delegate).close();
+        capture.close();
+    }
+
+    @Test
+    @DisplayName(
+            "Given closeOnCompletion, when a captured ResultSet closes during re-execution, then the PreparedStatement remains open")
+    void shouldKeepPreparedStatementOpenWhenReExecutingWithCloseOnCompletion() throws Exception {
+        var closeOnCompletion = new AtomicBoolean();
+        var executing = new AtomicBoolean();
+        var statementClosed = new AtomicBoolean();
+        var delegate = mock(PreparedStatement.class);
+        var rawRs = mock(ResultSet.class);
+        when(delegate.executeQuery()).thenReturn(rawRs);
+        doAnswer(
+                        invocation -> {
+                            closeOnCompletion.set(true);
+                            return null;
+                        })
+                .when(delegate)
+                .closeOnCompletion();
+        doAnswer(
+                        invocation -> {
+                            if (closeOnCompletion.get() && !executing.get()) {
+                                statementClosed.set(true);
+                            }
+                            return null;
+                        })
+                .when(rawRs)
+                .close();
+        when(delegate.executeUpdate())
+                .thenAnswer(
+                        invocation -> {
+                            executing.set(true);
+                            try {
+                                rawRs.close();
+                            } finally {
+                                executing.set(false);
+                            }
+                            if (statementClosed.get()) {
+                                throw new java.sql.SQLException(
+                                        "Statement closed by closeOnCompletion");
+                            }
+                            return 1;
+                        });
+        var capture =
+                new JdbcExecutionCapture(
+                        "default-datasource",
+                        event -> {},
+                        MockedQueryEventProducer.fromConsumer(query -> {}),
+                        AsyncDispatchConfig.defaults());
+        var statement = capturingProxy(delegate, "SELECT 1", capture);
+
+        statement.closeOnCompletion();
+        statement.executeQuery();
+
+        assertEquals(1, statement.executeUpdate());
+        assertEquals(2, capture.events().size());
         capture.close();
     }
 
