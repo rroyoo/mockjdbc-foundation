@@ -8,6 +8,7 @@ import io.github.rroyoo.mockjdbc.mock.PreparedStatement;
 import io.github.rroyoo.mockjdbc.mock.QueryExecutionStatus;
 import io.github.rroyoo.mockjdbc.mock.SerializedResultSet;
 import java.sql.BatchUpdateException;
+import java.sql.Connection;
 import java.sql.ParameterMetaData;
 import java.sql.Statement;
 import java.sql.Types;
@@ -28,6 +29,8 @@ import java.util.function.Consumer;
 public final class JdbcExecutionCapture implements AutoCloseable {
 
     private final String datasourceId;
+    private volatile SqlDialect sqlDialect = SqlDialect.UNKNOWN;
+    private boolean sqlDialectDetected;
     private final ConcurrentLinkedQueue<JdbcQueryInterceptedEvent> events =
             new ConcurrentLinkedQueue<>();
     private final Consumer<JdbcQueryInterceptedEvent> localConsumer;
@@ -45,6 +48,14 @@ public final class JdbcExecutionCapture implements AutoCloseable {
         Objects.requireNonNull(config, "config is required");
         this.dispatcher = new AsyncMockedQueryEventDispatcher(producer, config);
         this.resultSetWrapperFactory = new ByteBuddyResultSetWrapperFactory(config.rowBatchSize());
+    }
+
+    synchronized void detectSqlDialect(Connection connection) {
+        if (sqlDialectDetected) {
+            return;
+        }
+        sqlDialect = SqlDialectDetector.detect(connection);
+        sqlDialectDetected = true;
     }
 
     /**
@@ -412,7 +423,7 @@ public final class JdbcExecutionCapture implements AutoCloseable {
 
     // ── Proto event building ────────────────────────────────────────────────────
 
-    static MockedQuery buildMockedQuery(
+    MockedQuery buildMockedQuery(
             String sql,
             List<ParameterMetadata> parameters,
             SerializedResultSet serializedResultSet,
@@ -440,10 +451,11 @@ public final class JdbcExecutionCapture implements AutoCloseable {
             builder.setGeneratedKeys(generatedKeys);
         }
 
-        var normalizedSql = sql == null ? "" : sql.trim();
+        var eventSql = SqlDialectNormalizer.normalizeBindMarkers(sql, sqlDialect);
+        var normalizedSql = eventSql == null ? "" : eventSql.trim();
 
         addQueryError(builder, error);
-        addStatementPayload(builder, sql, parameters, normalizedSql);
+        addStatementPayload(builder, eventSql, parameters, normalizedSql);
 
         return builder.build();
     }

@@ -6,10 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.rroyoo.mockjdbc.mock.MockedQuery;
 import java.sql.Connection;
+import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -146,6 +149,30 @@ class JdbcAgentRegistryTest {
 
     @Test
     @DisplayName(
+            "Given an Oracle connection, when a prepared query is captured, then numbered bind markers are normalized before publishing")
+    void shouldNormalizeOracleBindMarkersBeforePublishing() throws Exception {
+        assertCapturedSql(
+                "Oracle Database 23c",
+                "UPDATE orders SET region = :2 WHERE id = :1 AND note = '$1'",
+                "UPDATE orders SET region = ? WHERE id = ? AND note = '$1'");
+    }
+
+    @Test
+    @DisplayName(
+            "Given a PostgreSQL connection, when a prepared query is captured, then positional bind markers are normalized before publishing")
+    void shouldNormalizePostgresqlBindMarkersBeforePublishing() throws Exception {
+        assertCapturedSql(
+                "PostgreSQL",
+                "UPDATE orders SET region = $2 WHERE id = $1 AND note = '$2' "
+                        + "AND code = price$3 AND content = $$ $4 $$ -- $5\n"
+                        + "AND category::text = :category",
+                "UPDATE orders SET region = ? WHERE id = ? AND note = '$2' "
+                        + "AND code = price$3 AND content = $$ $4 $$ -- $5\n"
+                        + "AND category::text = :category");
+    }
+
+    @Test
+    @DisplayName(
             "Given a registered DataSource, when unregistered, then subsequent wrapIfRegistered returns original connection")
     void shouldReturnOriginalConnectionAfterUnregister() throws Exception {
         var dataSource = mock(DataSource.class);
@@ -241,5 +268,39 @@ class JdbcAgentRegistryTest {
         registration.close();
 
         assertNull(JdbcAgentRegistry.lookup(dataSource));
+    }
+
+    private static void assertCapturedSql(
+            String databaseProductName, String sql, String expectedSql) throws Exception {
+        var dataSource = mock(DataSource.class);
+        var connection = mock(Connection.class);
+        var metaData = mock(DatabaseMetaData.class);
+        when(connection.getMetaData()).thenReturn(metaData);
+        when(metaData.getDatabaseProductName()).thenReturn(databaseProductName);
+
+        var protoEvent = new AtomicReference<MockedQuery>();
+        var latch = new CountDownLatch(1);
+        try (var registration =
+                JdbcAgentRegistry.register(
+                        dataSource,
+                        "orders",
+                        event -> {},
+                        MockedQueryEventProducer.fromConsumer(
+                                query -> {
+                                    protoEvent.set(query);
+                                    latch.countDown();
+                                }),
+                        AsyncDispatchConfig.defaults())) {
+            JdbcAgentRegistry.wrapIfRegistered(dataSource, connection);
+            JdbcAgentRegistry.wrapIfRegistered(dataSource, mock(Connection.class));
+            verify(metaData, times(1)).getDatabaseProductName();
+            registration
+                    .capture()
+                    .captureUpdate(sql, java.util.List.of(42L, "west"), 1L, 0L, true, null);
+
+            assertTrue(latch.await(2, TimeUnit.SECONDS));
+            assertTrue(protoEvent.get().hasPreparedStatement());
+            assertEquals(expectedSql, protoEvent.get().getPreparedStatement().getSql());
+        }
     }
 }

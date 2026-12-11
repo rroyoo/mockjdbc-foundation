@@ -28,7 +28,7 @@ Conventions: JUnit 5, `@DisplayName` in Given-When-Then, `should...` method name
 ### M1. Record -> mock round trip
 - [x] `done` E2E test: proxy capture -> Kafka -> WireMock bridge -> WireMock gRPC -> mock driver, with the stub generated from the captured event instead of hand-written.
   - Exit criteria: a query executed against H2 through the proxy is replayed by the mock driver with identical rows and parameters, with no hand-written stub.
-  - `RecordReplayEndToEndTest` verifies the generated mapping and replays the captured H2 result through the mock driver. Mock query SQL is normalized with the same trim/lowercase/whitespace/trailing-semicolon rules as the bridge so captured mappings match consistently.
+  - `RecordReplayEndToEndTest` verifies the generated mapping and replays the captured H2 result through the mock driver. The proxy detects the database product once per registered data source and canonicalizes Oracle (`:1`, `:name`) and PostgreSQL (`$1`) bind markers to JDBC `?` before emitting each `MockedQuery`. It also recognizes MySQL, MariaDB, SQL Server, DB2, H2, and SQLite as pass-through JDBC `?` dialects; the bridge and mock driver retain only dialect-neutral SQL normalization.
 
 ### M2. Procedures beyond IN parameters (`done`)
 - [x] `done` OUT / INOUT parameters in record and mock. The wiremock mapper emits `callableStatement.parameters` (OUT/INOUT) in the stub response; the mock exposes them via index-based `getXxx(int)`.
