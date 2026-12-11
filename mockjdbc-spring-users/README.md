@@ -80,7 +80,7 @@ mvn spring-boot:run \
 Optional environment overrides:
 
 ```bash
-export MOCKJDBC_PROXY_KAFKA_BOOTSTRAP=localhost:9092
+export MOCKJDBC_PROXY_KAFKA_BOOTSTRAP=localhost:9094
 export MOCKJDBC_PROXY_KAFKA_TOPIC=mockjdbc.query.events
 mvn spring-boot:run \
   -Dspring-boot.run.profiles=proxy \
