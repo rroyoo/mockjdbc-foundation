@@ -91,6 +91,7 @@ public final class JdbcAgentRegistry {
             return connection;
         }
         try {
+            registration.capture().detectSqlDialect(connection);
             return CapturingConnectionInvocationHandler.wrap(connection, registration);
         } catch (Exception ignored) {
             // Fail-safe: never break the application due to capture wiring failure

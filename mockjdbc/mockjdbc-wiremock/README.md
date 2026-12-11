@@ -53,9 +53,19 @@ try (KafkaMappingConsumer consumer = new KafkaMappingConsumer(config)) {
 
 ## SQL normalization
 
+Before emitting a `MockedQuery` event, the proxy detects the database product once per registered
+data source and canonicalizes its bind markers:
+
+- Oracle `:1` / `:name` and PostgreSQL `$1` become JDBC `?` placeholders.
+- MySQL, MariaDB, SQL Server, DB2, H2, and SQLite are recognized and keep their JDBC `?`
+  placeholders unchanged.
+- Unknown dialects keep vendor-specific bind markers unchanged.
+- Quoted literals and SQL comments are not rewritten.
+
+The bridge and mock driver apply only the shared, dialect-neutral SQL normalization:
+
 - trim
-- lowercase
-- collapse whitespace
+- lowercase and collapse whitespace
 - strip trailing semicolons
 
 Example:
@@ -67,10 +77,11 @@ Example:
 
 ```bash
 cd mockjdbc
+mvn -pl mockjdbc-proxy -am test
 mvn -pl mockjdbc-wiremock -am test
 ```
 
-Integration test requires Docker (Testcontainers). If Docker is unavailable, it is skipped.
+Kafka/Testcontainers integration tests require Docker. If Docker is unavailable, they are skipped.
 
 ## Packaging and runtime requirements for publication
 
