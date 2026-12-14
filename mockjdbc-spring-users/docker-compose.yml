@@ -29,7 +29,7 @@ services:
 
   # ─── Downloads the WireMock gRPC extension ───────────────────────────────────
   wiremock-grpc-extension:
-    image: curlimages/curl:8.23.0
+    image: curlimages/curl:8.24.0
     user: "0:0"
     command:
       - -fsSL
